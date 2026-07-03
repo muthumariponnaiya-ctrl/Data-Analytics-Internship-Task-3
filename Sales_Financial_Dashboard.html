@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ledger — Sales &amp; Financial Performance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg: #0A0E14;
+    --panel: #10151D;
+    --panel-alt: #141B25;
+    --border: #202938;
+    --text: #E7ECF3;
+    --text-muted: #7C8797;
+    --text-dim: #4E5867;
+    --accent-teal: #2DD4BF;
+    --accent-amber: #F5B942;
+    --accent-red: #F1685E;
+    --accent-violet: #A78BFA;
+    --accent-blue: #60A5FA;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:var(--sans);}
+  body{-webkit-font-smoothing:antialiased;}
+  ::selection{background:var(--accent-teal);color:#0A0E14;}
+  scrollbar-width:thin;
+
+  .app{display:flex;min-height:100vh;background:var(--bg);}
+
+  /* ---------- Sidebar ---------- */
+  .sidebar{
+    width:220px;flex-shrink:0;background:var(--panel);border-right:1px solid var(--border);
+    display:flex;flex-direction:column;padding:22px 16px;position:sticky;top:0;height:100vh;
+  }
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:6px;padding:0 4px;}
+  .brand-mark{width:26px;height:26px;border-radius:5px;background:linear-gradient(135deg,var(--accent-teal),var(--accent-blue));display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;font-size:13px;color:#06110F;}
+  .brand-name{font-family:var(--mono);font-weight:600;font-size:15px;letter-spacing:0.3px;}
+  .brand-sub{font-size:10.5px;color:var(--text-dim);padding:0 4px;margin-bottom:28px;letter-spacing:0.5px;text-transform:uppercase;}
+
+  .nav-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);padding:0 10px;margin-bottom:8px;font-family:var(--mono);}
+  .nav{display:flex;flex-direction:column;gap:2px;margin-bottom:28px;}
+  .nav-btn{
+    display:flex;align-items:center;gap:10px;text-align:left;background:none;border:none;color:var(--text-muted);
+    padding:9px 10px;border-radius:7px;font-family:var(--sans);font-size:13.5px;font-weight:500;cursor:pointer;
+    transition:background .15s, color .15s; position:relative;
+  }
+  .nav-btn .dot{width:6px;height:6px;border-radius:50%;background:var(--text-dim);flex-shrink:0;transition:background .15s,box-shadow .15s;}
+  .nav-btn:hover{background:var(--panel-alt);color:var(--text);}
+  .nav-btn.active{background:var(--panel-alt);color:var(--text);}
+  .nav-btn.active .dot{background:var(--accent-teal);box-shadow:0 0 8px rgba(45,212,191,.7);}
+
+  .sidebar-foot{margin-top:auto;padding:12px 10px;border-top:1px solid var(--border);}
+  .sidebar-foot .row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--text-dim);margin-bottom:4px;}
+  .sidebar-foot .row span:last-child{color:var(--text-muted);}
+
+  /* ---------- Main ---------- */
+  main{flex:1;min-width:0;display:flex;flex-direction:column;}
+
+  /* Ticker */
+  .ticker-wrap{
+    border-bottom:1px solid var(--border);background:#0D1219;overflow:hidden;white-space:nowrap;position:relative;height:34px;display:flex;align-items:center;
+  }
+  .ticker-wrap::before, .ticker-wrap::after{content:"";position:absolute;top:0;bottom:0;width:40px;z-index:2;pointer-events:none;}
+  .ticker-wrap::before{left:0;background:linear-gradient(90deg,#0D1219, transparent);}
+  .ticker-wrap::after{right:0;background:linear-gradient(270deg,#0D1219, transparent);}
+  .ticker-track{display:flex;gap:36px;padding-left:100%;animation:ticker-scroll 42s linear infinite;}
+  @keyframes ticker-scroll{ from{transform:translateX(0);} to{transform:translateX(-100%);} }
+  .ticker-item{font-family:var(--mono);font-size:11.5px;color:var(--text-muted);display:flex;align-items:center;gap:6px;flex-shrink:0;}
+  .ticker-item b{color:var(--text);font-weight:600;}
+  .ticker-up{color:var(--accent-teal);}
+  .ticker-down{color:var(--accent-red);}
+
+  .content{padding:26px 32px 60px;flex:1;}
+
+  .page-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:22px;flex-wrap:wrap;gap:14px;}
+  .page-title{font-size:21px;font-weight:600;letter-spacing:-0.2px;}
+  .page-sub{color:var(--text-muted);font-size:12.5px;margin-top:4px;}
+  .as-of{font-family:var(--mono);font-size:11px;color:var(--text-dim);text-align:right;}
+  .as-of b{color:var(--accent-teal);}
+
+  /* Filters */
+  .filters{
+    display:flex;gap:22px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--border);
+    border-radius:10px;padding:14px 18px;margin-bottom:22px;
+  }
+  .filter-group{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .filter-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);margin-right:2px;}
+  .chip{
+    font-family:var(--mono);font-size:11.5px;padding:5px 11px;border-radius:20px;border:1px solid var(--border);
+    background:var(--panel-alt);color:var(--text-muted);cursor:pointer;transition:all .12s;user-select:none;
+  }
+  .chip:hover{border-color:#33405433;color:var(--text);}
+  .chip.active{background:rgba(45,212,191,0.12);border-color:var(--accent-teal);color:var(--accent-teal);}
+  .reset-btn{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text-dim);background:none;border:1px solid var(--border);padding:6px 12px;border-radius:20px;cursor:pointer;}
+  .reset-btn:hover{color:var(--text);border-color:var(--text-dim);}
+
+  /* KPI cards */
+  .kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+  .kpi-card{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px 18px;position:relative;overflow:hidden;}
+  .kpi-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent-teal);}
+  .kpi-card.c-profit::before{background:var(--accent-amber);}
+  .kpi-card.c-growth::before{background:var(--accent-violet);}
+  .kpi-card.c-orders::before{background:var(--accent-blue);}
+  .kpi-label{font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--text-dim);margin-bottom:10px;}
+  .kpi-value{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:-0.5px;}
+  .kpi-delta{font-size:11.5px;margin-top:8px;color:var(--text-muted);display:flex;align-items:center;gap:5px;}
+  .kpi-delta.up{color:var(--accent-teal);}
+  .kpi-delta.down{color:var(--accent-red);}
+
+  /* Panels */
+  .grid-2{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px;}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px;}
+  .grid-full{display:grid;grid-template-columns:1fr;gap:14px;margin-bottom:14px;}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:18px 20px;}
+  .panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .panel-title{font-size:13px;font-weight:600;}
+  .panel-title .n{color:var(--text-dim);font-weight:400;font-family:var(--mono);font-size:11px;margin-left:6px;}
+  .legend-row{display:flex;gap:12px;flex-wrap:wrap;}
+  .legend-item{display:flex;align-items:center;gap:5px;font-family:var(--mono);font-size:10.5px;color:var(--text-muted);}
+  .legend-dot{width:7px;height:7px;border-radius:2px;}
+  .chart-box{position:relative;width:100%;}
+
+  table.data-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;}
+  table.data-table th{text-align:left;color:var(--text-dim);font-weight:500;text-transform:uppercase;letter-spacing:0.5px;font-size:10px;padding:8px 10px;border-bottom:1px solid var(--border);}
+  table.data-table td{padding:9px 10px;border-bottom:1px solid #171E29;color:var(--text-muted);}
+  table.data-table tr:hover td{color:var(--text);background:var(--panel-alt);}
+  table.data-table td.num{text-align:right;color:var(--text);}
+  table.data-table td.tag{display:flex;align-items:center;gap:7px;}
+  .swatch{width:8px;height:8px;border-radius:2px;flex-shrink:0;}
+
+  .view{display:none;}
+  .view.active{display:block;}
+
+  footer.note{color:var(--text-dim);font-size:11px;font-family:var(--mono);text-align:center;padding:18px 0 6px;}
+
+  @media (max-width: 980px){
+    .sidebar{position:relative;height:auto;width:100%;flex-direction:row;align-items:center;overflow-x:auto;padding:12px 14px;}
+    .app{flex-direction:column;}
+    .nav{flex-direction:row;margin-bottom:0;}
+    .nav-label,.sidebar-foot,.brand-sub{display:none;}
+    .kpi-row{grid-template-columns:repeat(2,1fr);}
+    .grid-2,.grid-3{grid-template-columns:1fr;}
+    .content{padding:18px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">₰</div>
+      <div class="brand-name">LEDGER</div>
+    </div>
+    <div class="brand-sub">Retail Performance Desk</div>
+
+    <div class="nav-label">Views</div>
+    <div class="nav" id="nav">
+      <button class="nav-btn active" data-view="overview"><span class="dot"></span>Overview</button>
+      <button class="nav-btn" data-view="trends"><span class="dot"></span>Sales Trends</button>
+      <button class="nav-btn" data-view="category"><span class="dot"></span>Category Mix</button>
+      <button class="nav-btn" data-view="regional"><span class="dot"></span>Regional</button>
+    </div>
+
+    <div class="sidebar-foot">
+      <div class="row"><span>Source</span><span>Sales_Financial.csv</span></div>
+      <div class="row"><span>Rows</span><span id="rowcount">—</span></div>
+      <div class="row"><span>Range</span><span>Jan 2023 – Jun 2025</span></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="ticker-wrap">
+      <div class="ticker-track" id="ticker"></div>
+    </div>
+
+    <div class="content">
+      <div class="page-head">
+        <div>
+          <div class="page-title" id="pageTitle">Overview</div>
+          <div class="page-sub" id="pageSub">Sales, profit and growth across every region and category.</div>
+        </div>
+        <div class="as-of">FILTERED ON <b id="filterCount">ALL DATA</b><br>updated live from selections below</div>
+      </div>
+
+      <div class="filters">
+        <div class="filter-group">
+          <span class="filter-label">Year</span>
+          <div id="yearChips"></div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Region</span>
+          <div id="regionChips"></div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label">Category</span>
+          <div id="categoryChips"></div>
+        </div>
+        <button class="reset-btn" id="resetBtn">Reset filters</button>
+      </div>
+
+      <div class="kpi-row">
+        <div class="kpi-card c-sales">
+          <div class="kpi-label">Total Sales</div>
+          <div class="kpi-value" id="kpiSales">$0</div>
+          <div class="kpi-delta" id="kpiSalesDelta">—</div>
+        </div>
+        <div class="kpi-card c-profit">
+          <div class="kpi-label">Total Profit</div>
+          <div class="kpi-value" id="kpiProfit">$0</div>
+          <div class="kpi-delta" id="kpiProfitDelta">—</div>
+        </div>
+        <div class="kpi-card c-growth">
+          <div class="kpi-label">Growth (H2 vs H1)</div>
+          <div class="kpi-value" id="kpiGrowth">0%</div>
+          <div class="kpi-delta" id="kpiGrowthDelta">Selected range, second half vs first half</div>
+        </div>
+        <div class="kpi-card c-orders">
+          <div class="kpi-label">Orders</div>
+          <div class="kpi-value" id="kpiOrders">0</div>
+          <div class="kpi-delta" id="kpiOrdersDelta">—</div>
+        </div>
+      </div>
+
+      <!-- OVERVIEW -->
+      <section class="view active" id="view-overview">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Monthly Sales vs Profit<span class="n">USD, aggregated by month</span></div>
+              <div class="legend-row">
+                <div class="legend-item"><span class="legend-dot" style="background:var(--accent-teal)"></span>Sales</div>
+                <div class="legend-item"><span class="legend-dot" style="background:var(--accent-amber)"></span>Profit</div>
+              </div>
+            </div>
+            <div class="chart-box" style="height:290px;"><canvas id="chartOverviewTrend"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Sales by Category<span class="n">share of total</span></div></div>
+            <div class="chart-box" style="height:290px;"><canvas id="chartOverviewDonut"></canvas></div>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Sales by Region</div></div>
+            <div class="chart-box" style="height:210px;"><canvas id="chartOverviewRegion"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Profit Margin by Category</div></div>
+            <div class="chart-box" style="height:210px;"><canvas id="chartOverviewMargin"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Avg Order Value Trend</div></div>
+            <div class="chart-box" style="height:210px;"><canvas id="chartOverviewAOV"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TRENDS -->
+      <section class="view" id="view-trends">
+        <div class="grid-full">
+          <div class="panel">
+            <div class="panel-head">
+              <div class="panel-title">Sales by Category Over Time<span class="n">stacked, monthly</span></div>
+              <div class="legend-row" id="trendLegend"></div>
+            </div>
+            <div class="chart-box" style="height:320px;"><canvas id="chartTrendStack"></canvas></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Profit Trend by Region</div></div>
+            <div class="chart-box" style="height:260px;"><canvas id="chartTrendRegionLine"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Quantity Sold, Monthly</div></div>
+            <div class="chart-box" style="height:260px;"><canvas id="chartTrendQty"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CATEGORY -->
+      <section class="view" id="view-category">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Sales &amp; Profit by Category</div></div>
+            <div class="chart-box" style="height:300px;"><canvas id="chartCatBar"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Category Breakdown</div></div>
+            <div style="overflow-x:auto;"><table class="data-table" id="catTable"><thead>
+              <tr><th>Category</th><th style="text-align:right">Sales</th><th style="text-align:right">Profit</th><th style="text-align:right">Margin</th><th style="text-align:right">Orders</th></tr>
+            </thead><tbody></tbody></table></div>
+          </div>
+        </div>
+        <div class="grid-full">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Category Performance Over Time<span class="n">profit, monthly</span></div></div>
+            <div class="chart-box" style="height:280px;"><canvas id="chartCatTrend"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- REGIONAL -->
+      <section class="view" id="view-regional">
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Sales by Region</div></div>
+            <div class="chart-box" style="height:300px;"><canvas id="chartRegBar"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Region × Category Sales</div></div>
+            <div style="overflow-x:auto;"><table class="data-table" id="regTable"><thead>
+              <tr><th>Region</th><th style="text-align:right">Sales</th><th style="text-align:right">Profit</th><th style="text-align:right">Margin</th><th style="text-align:right">Orders</th></tr>
+            </thead><tbody></tbody></table></div>
+          </div>
+        </div>
+        <div class="grid-full">
+          <div class="panel">
+            <div class="panel-head"><div class="panel-title">Regional Sales Trend<span class="n">monthly</span></div></div>
+            <div class="chart-box" style="height:280px;"><canvas id="chartRegTrend"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="note">Synthetic Sales_Financial dataset · generated for Task 3 demo · Power BI / Tableau-style interactivity rebuilt as a standalone HTML dashboard</footer>
+    </div>
+  </main>
+</div>
+
+<script>
+/* =========================== DATA =========================== */
+const RAW = [{"year":2023,"month":1,"region":"East","category":"Apparel","sales":9338.98,"profit":2398.77,"quantity":70,"orders":19},{"year":2023,"month":1,"region":"East","category":"Electronics","sales":24250.79,"profit":4364.99,"quantity":32,"orders":8},{"year":2023,"month":1,"region":"East","category":"Furniture","sales":37575.19,"profit":4874.73,"quantity":69,"orders":21},{"year":2023,"month":1,"region":"East","category":"Home & Living","sales":6471.23,"profit":1044.41,"quantity":32,"orders":12},{"year":2023,"month":1,"region":"East","category":"Office Supplies","sales":3764.01,"profit":705.61,"quantity":67,"orders":19},{"year":2023,"month":1,"region":"North","category":"Apparel","sales":9214.61,"profit":2376.83,"quantity":71,"orders":20},{"year":2023,"month":1,"region":"North","category":"Electronics","sales":51223.88,"profit":8245.74,"quantity":80,"orders":20},{"year":2023,"month":1,"region":"North","category":"Furniture","sales":41518.22,"profit":4700.3,"quantity":85,"orders":24},{"year":2023,"month":1,"region":"North","category":"Home & Living","sales":19828.3,"profit":2863.7,"quantity":85,"orders":24},{"year":2023,"month":1,"region":"North","category":"Office Supplies","sales":6335.0,"profit":1248.4,"quantity":82,"orders":24},{"year":2023,"month":1,"region":"South","category":"Apparel","sales":10675.45,"profit":2692.38,"quantity":71,"orders":18},{"year":2023,"month":1,"region":"South","category":"Electronics","sales":20435.89,"profit":4263.0,"quantity":26,"orders":8},{"year":2023,"month":1,"region":"South","category":"Furniture","sales":37403.26,"profit":4371.81,"quantity":58,"orders":18},{"year":2023,"month":1,"region":"South","category":"Home & Living","sales":14219.39,"profit":2247.02,"quantity":65,"orders":17},{"year":2023,"month":1,"region":"South","category":"Office Supplies","sales":2474.92,"profit":537.15,"quantity":37,"orders":10},{"year":2023,"month":1,"region":"West","category":"Apparel","sales":12603.38,"profit":3237.47,"quantity":83,"orders":22},{"year":2023,"month":1,"region":"West","category":"Electronics","sales":54853.14,"profit":10061.25,"quantity":75,"orders":19},{"year":2023,"month":1,"region":"West","category":"Furniture","sales":10377.28,"profit":1220.4,"quantity":33,"orders":9},{"year":2023,"month":1,"region":"West","category":"Home & Living","sales":18685.68,"profit":2982.6,"quantity":77,"orders":22},{"year":2023,"month":1,"region":"West","category":"Office Supplies","sales":5012.84,"profit":957.51,"quantity":72,"orders":22},{"year":2023,"month":2,"region":"East","category":"Apparel","sales":6325.75,"profit":1537.81,"quantity":50,"orders":15},{"year":2023,"month":2,"region":"East","category":"Electronics","sales":25860.68,"profit":4356.53,"quantity":33,"orders":10},{"year":2023,"month":2,"region":"East","category":"Furniture","sales":26958.54,"profit":2972.51,"quantity":57,"orders":13},{"year":2023,"month":2,"region":"East","category":"Home & Living","sales":10837.12,"profit":1569.39,"quantity":38,"orders":12},{"year":2023,"month":2,"region":"East","category":"Office Supplies","sales":2550.36,"profit":517.61,"quantity":51,"orders":15},{"year":2023,"month":2,"region":"North","category":"Apparel","sales":9489.46,"profit":2420.73,"quantity":64,"orders":18},{"year":2023,"month":2,"region":"North","category":"Electronics","sales":50916.63,"profit":9309.03,"quantity":72,"orders":20},{"year":2023,"month":2,"region":"North","category":"Furniture","sales":16341.32,"profit":1652.23,"quantity":31,"orders":11},{"year":2023,"month":2,"region":"North","category":"Home & Living","sales":10517.92,"profit":1526.17,"quantity":57,"orders":16},{"year":2023,"month":2,"region":"North","category":"Office Supplies","sales":5869.21,"profit":1153.16,"quantity":89,"orders":23},{"year":2023,"month":2,"region":"South","category":"Apparel","sales":7337.84,"profit":1900.34,"quantity":55,"orders":14},{"year":2023,"month":2,"region":"South","category":"Electronics","sales":54033.18,"profit":9972.39,"quantity":60,"orders":15},{"year":2023,"month":2,"region":"South","category":"Furniture","sales":26760.02,"profit":3335.48,"quantity":52,"orders":13},{"year":2023,"month":2,"region":"South","category":"Home & Living","sales":13548.53,"profit":2146.73,"quantity":57,"orders":18},{"year":2023,"month":2,"region":"South","category":"Office Supplies","sales":2691.1,"profit":513.03,"quantity":41,"orders":12},{"year":2023,"month":2,"region":"West","category":"Apparel","sales":7911.24,"profit":1880.63,"quantity":56,"orders":16},{"year":2023,"month":2,"region":"West","category":"Electronics","sales":79387.49,"profit":14027.78,"quantity":95,"orders":22},{"year":2023,"month":2,"region":"West","category":"Furniture","sales":26524.85,"profit":3432.13,"quantity":53,"orders":17},{"year":2023,"month":2,"region":"West","category":"Home & Living","sales":16770.9,"profit":2553.97,"quantity":77,"orders":22},{"year":2023,"month":2,"region":"West","category":"Office Supplies","sales":6618.06,"profit":1392.93,"quantity":93,"orders":22},{"year":2023,"month":3,"region":"East","category":"Apparel","sales":4758.89,"profit":1177.98,"quantity":35,"orders":11},{"year":2023,"month":3,"region":"East","category":"Electronics","sales":30601.84,"profit":5622.19,"quantity":36,"orders":10},{"year":2023,"month":3,"region":"East","category":"Furniture","sales":39191.97,"profit":4579.57,"quantity":70,"orders":16},{"year":2023,"month":3,"region":"East","category":"Home & Living","sales":18405.2,"profit":2817.59,"quantity":68,"orders":18},{"year":2023,"month":3,"region":"East","category":"Office Supplies","sales":4344.22,"profit":831.65,"quantity":72,"orders":21},{"year":2023,"month":3,"region":"North","category":"Apparel","sales":12787.73,"profit":3268.53,"quantity":79,"orders":24},{"year":2023,"month":3,"region":"North","category":"Electronics","sales":36193.75,"profit":6928.67,"quantity":46,"orders":16},{"year":2023,"month":3,"region":"North","category":"Furniture","sales":29533.96,"profit":3487.23,"quantity":53,"orders":13},{"year":2023,"month":3,"region":"North","category":"Home & Living","sales":14279.5,"profit":2131.87,"quantity":62,"orders":16},{"year":2023,"month":3,"region":"North","category":"Office Supplies","sales":5074.19,"profit":1046.06,"quantity":78,"orders":21},{"year":2023,"month":3,"region":"South","category":"Apparel","sales":3527.18,"profit":907.28,"quantity":27,"orders":9},{"year":2023,"month":3,"region":"South","category":"Electronics","sales":35968.07,"profit":6415.6,"quantity":43,"orders":12},{"year":2023,"month":3,"region":"South","category":"Furniture","sales":31742.7,"profit":3896.78,"quantity":79,"orders":19},{"year":2023,"month":3,"region":"South","category":"Home & Living","sales":11441.92,"profit":1686.17,"quantity":51,"orders":18},{"year":2023,"month":3,"region":"South","category":"Office Supplies","sales":3659.75,"profit":692.19,"quantity":44,"orders":11},{"year":2023,"month":3,"region":"West","category":"Apparel","sales":9009.12,"profit":2194.45,"quantity":70,"orders":25},{"year":2023,"month":3,"region":"West","category":"Electronics","sales":88452.72,"profit":15496.49,"quantity":101,"orders":25},{"year":2023,"month":3,"region":"West","category":"Furniture","sales":20265.14,"profit":2229.5,"quantity":41,"orders":15},{"year":2023,"month":3,"region":"West","category":"Home & Living","sales":15005.33,"profit":2283.85,"quantity":79,"orders":22},{"year":2023,"month":3,"region":"West","category":"Office Supplies","sales":2354.12,"profit":449.32,"quantity":34,"orders":9},{"year":2023,"month":4,"region":"East","category":"Apparel","sales":15021.26,"profit":3826.59,"quantity":94,"orders":22},{"year":2023,"month":4,"region":"East","category":"Electronics","sales":65240.95,"profit":11283.51,"quantity":74,"orders":20},{"year":2023,"month":4,"region":"East","category":"Furniture","sales":30066.02,"profit":2830.12,"quantity":46,"orders":12},{"year":2023,"month":4,"region":"East","category":"Home & Living","sales":11567.13,"profit":1717.13,"quantity":49,"orders":14},{"year":2023,"month":4,"region":"East","category":"Office Supplies","sales":2775.68,"profit":569.4,"quantity":40,"orders":14},{"year":2023,"month":4,"region":"North","category":"Apparel","sales":5147.18,"profit":1285.46,"quantity":37,"orders":12},{"year":2023,"month":4,"region":"North","category":"Electronics","sales":49356.54,"profit":9510.04,"quantity":64,"orders":19},{"year":2023,"month":4,"region":"North","category":"Furniture","sales":14531.35,"profit":1755.08,"quantity":32,"orders":10},{"year":2023,"month":4,"region":"North","category":"Home & Living","sales":16491.85,"profit":2483.87,"quantity":62,"orders":19},{"year":2023,"month":4,"region":"North","category":"Office Supplies","sales":4555.77,"profit":879.45,"quantity":77,"orders":20},{"year":2023,"month":4,"region":"South","category":"Apparel","sales":10994.65,"profit":2604.77,"quantity":69,"orders":20},{"year":2023,"month":4,"region":"South","category":"Electronics","sales":50401.39,"profit":9046.74,"quantity":71,"orders":17},{"year":2023,"month":4,"region":"South","category":"Furniture","sales":20804.98,"profit":2448.38,"quantity":38,"orders":12},{"year":2023,"month":4,"region":"South","category":"Home & Living","sales":6855.97,"profit":1037.92,"quantity":29,"orders":9},{"year":2023,"month":4,"region":"South","category":"Office Supplies","sales":4213.53,"profit":779.77,"quantity":60,"orders":15},{"year":2023,"month":4,"region":"West","category":"Apparel","sales":8811.1,"profit":2219.69,"quantity":52,"orders":15},{"year":2023,"month":4,"region":"West","category":"Electronics","sales":19828.39,"profit":3467.96,"quantity":30,"orders":9},{"year":2023,"month":4,"region":"West","category":"Furniture","sales":27594.11,"profit":3243.3,"quantity":69,"orders":19},{"year":2023,"month":4,"region":"West","category":"Home & Living","sales":14182.53,"profit":2186.87,"quantity":68,"orders":15},{"year":2023,"month":4,"region":"West","category":"Office Supplies","sales":4549.36,"profit":942.03,"quantity":75,"orders":20},{"year":2023,"month":5,"region":"East","category":"Apparel","sales":5810.65,"profit":1441.79,"quantity":43,"orders":11},{"year":2023,"month":5,"region":"East","category":"Electronics","sales":52706.53,"profit":9704.3,"quantity":77,"orders":21},{"year":2023,"month":5,"region":"East","category":"Furniture","sales":49219.48,"profit":6138.45,"quantity":78,"orders":21},{"year":2023,"month":5,"region":"East","category":"Home & Living","sales":11791.05,"profit":1741.8,"quantity":49,"orders":13},{"year":2023,"month":5,"region":"East","category":"Office Supplies","sales":1850.02,"profit":367.55,"quantity":31,"orders":11},{"year":2023,"month":5,"region":"North","category":"Apparel","sales":15980.73,"profit":3778.49,"quantity":96,"orders":26},{"year":2023,"month":5,"region":"North","category":"Electronics","sales":65707.49,"profit":12279.7,"quantity":77,"orders":18},{"year":2023,"month":5,"region":"North","category":"Furniture","sales":44314.44,"profit":5221.28,"quantity":79,"orders":24},{"year":2023,"month":5,"region":"North","category":"Home & Living","sales":19408.97,"profit":2933.28,"quantity":85,"orders":24},{"year":2023,"month":5,"region":"North","category":"Office Supplies","sales":5505.36,"profit":1089.66,"quantity":85,"orders":23},{"year":2023,"month":5,"region":"South","category":"Apparel","sales":3687.55,"profit":957.26,"quantity":24,"orders":7},{"year":2023,"month":5,"region":"South","category":"Electronics","sales":28682.66,"profit":5012.14,"quantity":40,"orders":11},{"year":2023,"month":5,"region":"South","category":"Furniture","sales":27055.37,"profit":3305.39,"quantity":58,"orders":17},{"year":2023,"month":5,"region":"South","category":"Home & Living","sales":2850.06,"profit":449.11,"quantity":19,"orders":7},{"year":2023,"month":5,"region":"South","category":"Office Supplies","sales":4904.1,"profit":971.4,"quantity":68,"orders":19},{"year":2023,"month":5,"region":"West","category":"Apparel","sales":7003.82,"profit":1771.62,"quantity":51,"orders":17},{"year":2023,"month":5,"region":"West","category":"Electronics","sales":48229.39,"profit":9402.91,"quantity":64,"orders":16},{"year":2023,"month":5,"region":"West","category":"Furniture","sales":43456.96,"profit":5418.27,"quantity":95,"orders":25},{"year":2023,"month":5,"region":"West","category":"Home & Living","sales":10658.32,"profit":1706.93,"quantity":44,"orders":12},{"year":2023,"month":5,"region":"West","category":"Office Supplies","sales":5471.81,"profit":1073.95,"quantity":95,"orders":25},{"year":2023,"month":6,"region":"East","category":"Apparel","sales":6591.48,"profit":1709.22,"quantity":41,"orders":14},{"year":2023,"month":6,"region":"East","category":"Electronics","sales":49387.29,"profit":8049.81,"quantity":69,"orders":16},{"year":2023,"month":6,"region":"East","category":"Furniture","sales":27218.05,"profit":3342.64,"quantity":61,"orders":19},{"year":2023,"month":6,"region":"East","category":"Home & Living","sales":8210.95,"profit":1157.73,"quantity":41,"orders":10},{"year":2023,"month":6,"region":"East","category":"Office Supplies","sales":2733.14,"profit":537.11,"quantity":59,"orders":15},{"year":2023,"month":6,"region":"North","category":"Apparel","sales":10424.25,"profit":2644.0,"quantity":76,"orders":22},{"year":2023,"month":6,"region":"North","category":"Electronics","sales":38561.54,"profit":6699.68,"quantity":55,"orders":19},{"year":2023,"month":6,"region":"North","category":"Furniture","sales":31252.62,"profit":3725.66,"quantity":57,"orders":13},{"year":2023,"month":6,"region":"North","category":"Home & Living","sales":24625.56,"profit":3738.04,"quantity":101,"orders":27},{"year":2023,"month":6,"region":"North","category":"Office Supplies","sales":3631.64,"profit":738.22,"quantity":57,"orders":19},{"year":2023,"month":6,"region":"South","category":"Apparel","sales":13087.46,"profit":3388.64,"quantity":85,"orders":23},{"year":2023,"month":6,"region":"South","category":"Electronics","sales":56165.39,"profit":9846.35,"quantity":71,"orders":18},{"year":2023,"month":6,"region":"South","category":"Furniture","sales":16928.77,"profit":2150.13,"quantity":26,"orders":9},{"year":2023,"month":6,"region":"South","category":"Home & Living","sales":6371.48,"profit":1041.63,"quantity":31,"orders":9},{"year":2023,"month":6,"region":"South","category":"Office Supplies","sales":3279.66,"profit":642.28,"quantity":59,"orders":17},{"year":2023,"month":6,"region":"West","category":"Apparel","sales":8527.29,"profit":2085.43,"quantity":56,"orders":13},{"year":2023,"month":6,"region":"West","category":"Electronics","sales":35530.52,"profit":6045.91,"quantity":51,"orders":12},{"year":2023,"month":6,"region":"West","category":"Furniture","sales":37587.51,"profit":4302.29,"quantity":62,"orders":19},{"year":2023,"month":6,"region":"West","category":"Home & Living","sales":12453.38,"profit":1885.0,"quantity":58,"orders":15},{"year":2023,"month":6,"region":"West","category":"Office Supplies","sales":5519.03,"profit":1112.85,"quantity":80,"orders":23},{"year":2023,"month":7,"region":"East","category":"Apparel","sales":12063.41,"profit":3129.38,"quantity":92,"orders":24},{"year":2023,"month":7,"region":"East","category":"Electronics","sales":32134.58,"profit":6374.52,"quantity":50,"orders":14},{"year":2023,"month":7,"region":"East","category":"Furniture","sales":16656.63,"profit":2260.11,"quantity":36,"orders":10},{"year":2023,"month":7,"region":"East","category":"Home & Living","sales":11312.07,"profit":1618.63,"quantity":64,"orders":19},{"year":2023,"month":7,"region":"East","category":"Office Supplies","sales":2150.94,"profit":414.06,"quantity":33,"orders":9},{"year":2023,"month":7,"region":"North","category":"Apparel","sales":10869.47,"profit":2548.17,"quantity":69,"orders":20},{"year":2023,"month":7,"region":"North","category":"Electronics","sales":63602.56,"profit":11772.72,"quantity":91,"orders":28},{"year":2023,"month":7,"region":"North","category":"Furniture","sales":52146.45,"profit":6705.0,"quantity":97,"orders":25},{"year":2023,"month":7,"region":"North","category":"Home & Living","sales":8780.85,"profit":1178.87,"quantity":40,"orders":13},{"year":2023,"month":7,"region":"North","category":"Office Supplies","sales":2846.83,"profit":612.38,"quantity":42,"orders":12},{"year":2023,"month":7,"region":"South","category":"Apparel","sales":8084.61,"profit":2043.62,"quantity":57,"orders":16},{"year":2023,"month":7,"region":"South","category":"Electronics","sales":58976.37,"profit":11479.57,"quantity":77,"orders":24},{"year":2023,"month":7,"region":"South","category":"Furniture","sales":49798.37,"profit":5957.6,"quantity":92,"orders":22},{"year":2023,"month":7,"region":"South","category":"Home & Living","sales":22332.92,"profit":3393.02,"quantity":94,"orders":24},{"year":2023,"month":7,"region":"South","category":"Office Supplies","sales":2132.52,"profit":433.24,"quantity":33,"orders":13},{"year":2023,"month":7,"region":"West","category":"Apparel","sales":8683.27,"profit":2160.19,"quantity":67,"orders":16},{"year":2023,"month":7,"region":"West","category":"Electronics","sales":38565.35,"profit":6769.25,"quantity":46,"orders":12},{"year":2023,"month":7,"region":"West","category":"Furniture","sales":22783.62,"profit":2691.75,"quantity":46,"orders":11},{"year":2023,"month":7,"region":"West","category":"Home & Living","sales":18132.1,"profit":3032.03,"quantity":72,"orders":23},{"year":2023,"month":7,"region":"West","category":"Office Supplies","sales":5154.35,"profit":1059.98,"quantity":88,"orders":22},{"year":2023,"month":8,"region":"East","category":"Apparel","sales":13644.84,"profit":3479.28,"quantity":84,"orders":24},{"year":2023,"month":8,"region":"East","category":"Electronics","sales":20129.9,"profit":4025.11,"quantity":29,"orders":11},{"year":2023,"month":8,"region":"East","category":"Furniture","sales":33276.03,"profit":4197.68,"quantity":63,"orders":16},{"year":2023,"month":8,"region":"East","category":"Home & Living","sales":7544.01,"profit":1044.59,"quantity":37,"orders":11},{"year":2023,"month":8,"region":"East","category":"Office Supplies","sales":2354.46,"profit":490.16,"quantity":41,"orders":11},{"year":2023,"month":8,"region":"North","category":"Apparel","sales":4441.28,"profit":1123.23,"quantity":36,"orders":14},{"year":2023,"month":8,"region":"North","category":"Electronics","sales":59672.35,"profit":10754.24,"quantity":75,"orders":19},{"year":2023,"month":8,"region":"North","category":"Furniture","sales":60941.13,"profit":7378.15,"quantity":105,"orders":27},{"year":2023,"month":8,"region":"North","category":"Home & Living","sales":19304.72,"profit":2863.66,"quantity":67,"orders":18},{"year":2023,"month":8,"region":"North","category":"Office Supplies","sales":5904.23,"profit":1212.43,"quantity":89,"orders":23},{"year":2023,"month":8,"region":"South","category":"Apparel","sales":10532.06,"profit":2647.47,"quantity":71,"orders":20},{"year":2023,"month":8,"region":"South","category":"Electronics","sales":43761.78,"profit":8084.46,"quantity":61,"orders":17},{"year":2023,"month":8,"region":"South","category":"Furniture","sales":15746.91,"profit":2013.23,"quantity":33,"orders":10},{"year":2023,"month":8,"region":"South","category":"Home & Living","sales":6809.24,"profit":859.65,"quantity":37,"orders":10},{"year":2023,"month":8,"region":"South","category":"Office Supplies","sales":5243.83,"profit":1042.71,"quantity":79,"orders":21},{"year":2023,"month":8,"region":"West","category":"Apparel","sales":13066.63,"profit":3095.01,"quantity":82,"orders":21},{"year":2023,"month":8,"region":"West","category":"Electronics","sales":76915.46,"profit":13568.01,"quantity":102,"orders":27},{"year":2023,"month":8,"region":"West","category":"Furniture","sales":19256.69,"profit":2338.3,"quantity":44,"orders":18},{"year":2023,"month":8,"region":"West","category":"Home & Living","sales":17815.88,"profit":2666.05,"quantity":70,"orders":23},{"year":2023,"month":8,"region":"West","category":"Office Supplies","sales":1979.99,"profit":393.32,"quantity":34,"orders":11},{"year":2023,"month":9,"region":"East","category":"Apparel","sales":7880.57,"profit":2028.28,"quantity":62,"orders":19},{"year":2023,"month":9,"region":"East","category":"Electronics","sales":16218.83,"profit":2986.95,"quantity":25,"orders":9},{"year":2023,"month":9,"region":"East","category":"Furniture","sales":34772.12,"profit":3421.07,"quantity":62,"orders":15},{"year":2023,"month":9,"region":"East","category":"Home & Living","sales":19846.19,"profit":3199.29,"quantity":85,"orders":21},{"year":2023,"month":9,"region":"East","category":"Office Supplies","sales":5322.41,"profit":1004.61,"quantity":78,"orders":24},{"year":2023,"month":9,"region":"North","category":"Apparel","sales":10173.07,"profit":2417.15,"quantity":74,"orders":22},{"year":2023,"month":9,"region":"North","category":"Electronics","sales":32324.55,"profit":5108.5,"quantity":37,"orders":13},{"year":2023,"month":9,"region":"North","category":"Furniture","sales":24053.66,"profit":3226.52,"quantity":58,"orders":17},{"year":2023,"month":9,"region":"North","category":"Home & Living","sales":12291.58,"profit":1856.59,"quantity":55,"orders":17},{"year":2023,"month":9,"region":"North","category":"Office Supplies","sales":4719.43,"profit":1011.13,"quantity":65,"orders":19},{"year":2023,"month":9,"region":"South","category":"Apparel","sales":9694.33,"profit":2321.45,"quantity":66,"orders":18},{"year":2023,"month":9,"region":"South","category":"Electronics","sales":32949.53,"profit":5861.82,"quantity":48,"orders":12},{"year":2023,"month":9,"region":"South","category":"Furniture","sales":32749.83,"profit":3745.8,"quantity":61,"orders":21},{"year":2023,"month":9,"region":"South","category":"Home & Living","sales":7483.14,"profit":1082.67,"quantity":32,"orders":11},{"year":2023,"month":9,"region":"South","category":"Office Supplies","sales":1951.05,"profit":392.17,"quantity":36,"orders":9},{"year":2023,"month":9,"region":"West","category":"Apparel","sales":9386.9,"profit":2308.07,"quantity":61,"orders":15},{"year":2023,"month":9,"region":"West","category":"Electronics","sales":35125.57,"profit":6226.04,"quantity":44,"orders":18},{"year":2023,"month":9,"region":"West","category":"Furniture","sales":33973.77,"profit":4174.42,"quantity":52,"orders":16},{"year":2023,"month":9,"region":"West","category":"Home & Living","sales":21880.51,"profit":3616.85,"quantity":96,"orders":26},{"year":2023,"month":9,"region":"West","category":"Office Supplies","sales":4774.31,"profit":976.74,"quantity":76,"orders":22},{"year":2023,"month":10,"region":"East","category":"Apparel","sales":11222.09,"profit":2717.56,"quantity":82,"orders":24},{"year":2023,"month":10,"region":"East","category":"Electronics","sales":28667.17,"profit":4945.51,"quantity":39,"orders":11},{"year":2023,"month":10,"region":"East","category":"Furniture","sales":23429.96,"profit":2876.31,"quantity":39,"orders":10},{"year":2023,"month":10,"region":"East","category":"Home & Living","sales":8995.47,"profit":1275.15,"quantity":36,"orders":10},{"year":2023,"month":10,"region":"East","category":"Office Supplies","sales":4490.09,"profit":893.99,"quantity":75,"orders":24},{"year":2023,"month":10,"region":"North","category":"Apparel","sales":5619.36,"profit":1441.58,"quantity":36,"orders":11},{"year":2023,"month":10,"region":"North","category":"Electronics","sales":71258.54,"profit":12926.06,"quantity":90,"orders":25},{"year":2023,"month":10,"region":"North","category":"Furniture","sales":31862.31,"profit":3553.53,"quantity":69,"orders":21},{"year":2023,"month":10,"region":"North","category":"Home & Living","sales":9634.27,"profit":1474.29,"quantity":38,"orders":12},{"year":2023,"month":10,"region":"North","category":"Office Supplies","sales":4802.36,"profit":989.77,"quantity":84,"orders":22},{"year":2023,"month":10,"region":"South","category":"Apparel","sales":6853.12,"profit":1747.16,"quantity":46,"orders":14},{"year":2023,"month":10,"region":"South","category":"Electronics","sales":25866.58,"profit":4065.85,"quantity":33,"orders":10},{"year":2023,"month":10,"region":"South","category":"Furniture","sales":17442.23,"profit":2157.05,"quantity":35,"orders":11},{"year":2023,"month":10,"region":"South","category":"Home & Living","sales":8290.6,"profit":1351.45,"quantity":33,"orders":9},{"year":2023,"month":10,"region":"South","category":"Office Supplies","sales":3007.09,"profit":604.16,"quantity":44,"orders":16},{"year":2023,"month":10,"region":"West","category":"Apparel","sales":13055.83,"profit":3308.89,"quantity":84,"orders":22},{"year":2023,"month":10,"region":"West","category":"Electronics","sales":33358.28,"profit":5838.14,"quantity":42,"orders":11},{"year":2023,"month":10,"region":"West","category":"Furniture","sales":47601.57,"profit":5379.61,"quantity":93,"orders":27},{"year":2023,"month":10,"region":"West","category":"Home & Living","sales":9080.02,"profit":1467.68,"quantity":33,"orders":10},{"year":2023,"month":10,"region":"West","category":"Office Supplies","sales":6780.31,"profit":1306.24,"quantity":95,"orders":27},{"year":2023,"month":11,"region":"East","category":"Apparel","sales":13906.79,"profit":3390.11,"quantity":83,"orders":23},{"year":2023,"month":11,"region":"East","category":"Electronics","sales":36308.45,"profit":6396.88,"quantity":47,"orders":17},{"year":2023,"month":11,"region":"East","category":"Furniture","sales":38271.54,"profit":4659.3,"quantity":76,"orders":20},{"year":2023,"month":11,"region":"East","category":"Home & Living","sales":14742.79,"profit":2277.07,"quantity":63,"orders":18},{"year":2023,"month":11,"region":"East","category":"Office Supplies","sales":7296.29,"profit":1440.95,"quantity":115,"orders":32},{"year":2023,"month":11,"region":"North","category":"Apparel","sales":10434.63,"profit":2666.92,"quantity":82,"orders":27},{"year":2023,"month":11,"region":"North","category":"Electronics","sales":64373.72,"profit":11830.42,"quantity":83,"orders":22},{"year":2023,"month":11,"region":"North","category":"Furniture","sales":43940.65,"profit":5763.99,"quantity":86,"orders":24},{"year":2023,"month":11,"region":"North","category":"Home & Living","sales":16502.49,"profit":2184.51,"quantity":74,"orders":20},{"year":2023,"month":11,"region":"North","category":"Office Supplies","sales":5946.12,"profit":1161.79,"quantity":89,"orders":28},{"year":2023,"month":11,"region":"South","category":"Apparel","sales":8289.39,"profit":1932.47,"quantity":70,"orders":20},{"year":2023,"month":11,"region":"South","category":"Electronics","sales":25370.36,"profit":5156.92,"quantity":33,"orders":10},{"year":2023,"month":11,"region":"South","category":"Furniture","sales":23968.65,"profit":2878.83,"quantity":55,"orders":15},{"year":2023,"month":11,"region":"South","category":"Home & Living","sales":15862.92,"profit":2504.62,"quantity":73,"orders":19},{"year":2023,"month":11,"region":"South","category":"Office Supplies","sales":4730.26,"profit":877.38,"quantity":79,"orders":22},{"year":2023,"month":11,"region":"West","category":"Apparel","sales":6832.01,"profit":1811.44,"quantity":52,"orders":13},{"year":2023,"month":11,"region":"West","category":"Electronics","sales":18867.96,"profit":3205.69,"quantity":32,"orders":13},{"year":2023,"month":11,"region":"West","category":"Furniture","sales":50314.92,"profit":6194.74,"quantity":107,"orders":35},{"year":2023,"month":11,"region":"West","category":"Home & Living","sales":15112.15,"profit":2223.98,"quantity":60,"orders":15},{"year":2023,"month":11,"region":"West","category":"Office Supplies","sales":3802.9,"profit":736.72,"quantity":71,"orders":20},{"year":2023,"month":12,"region":"East","category":"Apparel","sales":8823.48,"profit":2198.57,"quantity":60,"orders":13},{"year":2023,"month":12,"region":"East","category":"Electronics","sales":31636.95,"profit":5470.91,"quantity":37,"orders":11},{"year":2023,"month":12,"region":"East","category":"Furniture","sales":40160.31,"profit":4806.07,"quantity":83,"orders":26},{"year":2023,"month":12,"region":"East","category":"Home & Living","sales":12946.85,"profit":2011.78,"quantity":58,"orders":20},{"year":2023,"month":12,"region":"East","category":"Office Supplies","sales":1972.72,"profit":379.98,"quantity":30,"orders":11},{"year":2023,"month":12,"region":"North","category":"Apparel","sales":13016.84,"profit":3311.96,"quantity":92,"orders":24},{"year":2023,"month":12,"region":"North","category":"Electronics","sales":53100.0,"profit":10013.8,"quantity":71,"orders":22},{"year":2023,"month":12,"region":"North","category":"Furniture","sales":36064.8,"profit":4056.54,"quantity":57,"orders":14},{"year":2023,"month":12,"region":"North","category":"Home & Living","sales":17820.57,"profit":2496.44,"quantity":87,"orders":24},{"year":2023,"month":12,"region":"North","category":"Office Supplies","sales":6412.16,"profit":1254.27,"quantity":85,"orders":21},{"year":2023,"month":12,"region":"South","category":"Apparel","sales":7946.11,"profit":1979.39,"quantity":58,"orders":18},{"year":2023,"month":12,"region":"South","category":"Electronics","sales":59078.12,"profit":10573.99,"quantity":86,"orders":21},{"year":2023,"month":12,"region":"South","category":"Furniture","sales":31350.38,"profit":3629.26,"quantity":61,"orders":19},{"year":2023,"month":12,"region":"South","category":"Home & Living","sales":17822.26,"profit":2774.44,"quantity":73,"orders":23},{"year":2023,"month":12,"region":"South","category":"Office Supplies","sales":3057.7,"profit":653.63,"quantity":38,"orders":10},{"year":2023,"month":12,"region":"West","category":"Apparel","sales":12727.07,"profit":3079.06,"quantity":95,"orders":32},{"year":2023,"month":12,"region":"West","category":"Electronics","sales":58699.7,"profit":10602.63,"quantity":94,"orders":27},{"year":2023,"month":12,"region":"West","category":"Furniture","sales":26861.8,"profit":2924.32,"quantity":54,"orders":13},{"year":2023,"month":12,"region":"West","category":"Home & Living","sales":11189.2,"profit":1659.79,"quantity":39,"orders":13},{"year":2023,"month":12,"region":"West","category":"Office Supplies","sales":5543.61,"profit":1124.61,"quantity":72,"orders":20},{"year":2024,"month":1,"region":"East","category":"Apparel","sales":4430.18,"profit":1098.03,"quantity":28,"orders":11},{"year":2024,"month":1,"region":"East","category":"Electronics","sales":20136.83,"profit":3620.17,"quantity":28,"orders":9},{"year":2024,"month":1,"region":"East","category":"Furniture","sales":17872.7,"profit":2105.5,"quantity":30,"orders":9},{"year":2024,"month":1,"region":"East","category":"Home & Living","sales":8631.4,"profit":1313.4,"quantity":47,"orders":13},{"year":2024,"month":1,"region":"East","category":"Office Supplies","sales":2811.53,"profit":527.36,"quantity":39,"orders":11},{"year":2024,"month":1,"region":"North","category":"Apparel","sales":7327.76,"profit":2010.34,"quantity":45,"orders":13},{"year":2024,"month":1,"region":"North","category":"Electronics","sales":30230.64,"profit":5982.34,"quantity":38,"orders":11},{"year":2024,"month":1,"region":"North","category":"Furniture","sales":55826.55,"profit":6420.64,"quantity":109,"orders":26},{"year":2024,"month":1,"region":"North","category":"Home & Living","sales":17595.2,"profit":2551.33,"quantity":66,"orders":19},{"year":2024,"month":1,"region":"North","category":"Office Supplies","sales":3055.27,"profit":661.18,"quantity":48,"orders":15},{"year":2024,"month":1,"region":"South","category":"Apparel","sales":8486.63,"profit":2119.26,"quantity":49,"orders":16},{"year":2024,"month":1,"region":"South","category":"Electronics","sales":37733.36,"profit":6623.28,"quantity":48,"orders":13},{"year":2024,"month":1,"region":"South","category":"Furniture","sales":28843.55,"profit":3432.65,"quantity":54,"orders":15},{"year":2024,"month":1,"region":"South","category":"Home & Living","sales":4427.92,"profit":608.07,"quantity":22,"orders":10},{"year":2024,"month":1,"region":"South","category":"Office Supplies","sales":2499.2,"profit":552.6,"quantity":37,"orders":9},{"year":2024,"month":1,"region":"West","category":"Apparel","sales":15471.6,"profit":3915.38,"quantity":107,"orders":26},{"year":2024,"month":1,"region":"West","category":"Electronics","sales":74949.24,"profit":13558.68,"quantity":97,"orders":28},{"year":2024,"month":1,"region":"West","category":"Furniture","sales":25820.21,"profit":3160.56,"quantity":64,"orders":20},{"year":2024,"month":1,"region":"West","category":"Home & Living","sales":18281.33,"profit":2665.96,"quantity":73,"orders":20},{"year":2024,"month":1,"region":"West","category":"Office Supplies","sales":5950.29,"profit":1181.41,"quantity":86,"orders":24},{"year":2024,"month":2,"region":"East","category":"Apparel","sales":5682.16,"profit":1379.43,"quantity":36,"orders":10},{"year":2024,"month":2,"region":"East","category":"Electronics","sales":46138.21,"profit":8392.2,"quantity":60,"orders":15},{"year":2024,"month":2,"region":"East","category":"Furniture","sales":36198.77,"profit":4173.66,"quantity":64,"orders":21},{"year":2024,"month":2,"region":"East","category":"Home & Living","sales":17570.99,"profit":2401.56,"quantity":73,"orders":24},{"year":2024,"month":2,"region":"East","category":"Office Supplies","sales":2741.32,"profit":509.52,"quantity":41,"orders":9},{"year":2024,"month":2,"region":"North","category":"Apparel","sales":6544.2,"profit":1558.46,"quantity":48,"orders":13},{"year":2024,"month":2,"region":"North","category":"Electronics","sales":37198.01,"profit":6910.24,"quantity":53,"orders":14},{"year":2024,"month":2,"region":"North","category":"Furniture","sales":20876.88,"profit":2224.31,"quantity":36,"orders":10},{"year":2024,"month":2,"region":"North","category":"Home & Living","sales":10474.91,"profit":1598.78,"quantity":38,"orders":10},{"year":2024,"month":2,"region":"North","category":"Office Supplies","sales":3795.92,"profit":761.68,"quantity":47,"orders":13},{"year":2024,"month":2,"region":"South","category":"Apparel","sales":9803.49,"profit":2472.74,"quantity":69,"orders":23},{"year":2024,"month":2,"region":"South","category":"Electronics","sales":32896.08,"profit":5998.94,"quantity":43,"orders":13},{"year":2024,"month":2,"region":"South","category":"Furniture","sales":16623.6,"profit":1903.6,"quantity":28,"orders":8},{"year":2024,"month":2,"region":"South","category":"Home & Living","sales":21224.53,"profit":3268.46,"quantity":82,"orders":21},{"year":2024,"month":2,"region":"South","category":"Office Supplies","sales":1718.89,"profit":313.43,"quantity":33,"orders":13},{"year":2024,"month":2,"region":"West","category":"Apparel","sales":9109.62,"profit":2208.84,"quantity":60,"orders":23},{"year":2024,"month":2,"region":"West","category":"Electronics","sales":65301.17,"profit":10943.5,"quantity":76,"orders":23},{"year":2024,"month":2,"region":"West","category":"Furniture","sales":38309.02,"profit":5080.22,"quantity":76,"orders":26},{"year":2024,"month":2,"region":"West","category":"Home & Living","sales":7012.97,"profit":1015.69,"quantity":36,"orders":11},{"year":2024,"month":2,"region":"West","category":"Office Supplies","sales":4326.59,"profit":795.8,"quantity":76,"orders":20},{"year":2024,"month":3,"region":"East","category":"Apparel","sales":6262.48,"profit":1536.29,"quantity":40,"orders":12},{"year":2024,"month":3,"region":"East","category":"Electronics","sales":18886.78,"profit":3617.66,"quantity":23,"orders":9},{"year":2024,"month":3,"region":"East","category":"Furniture","sales":19198.85,"profit":2386.12,"quantity":46,"orders":14},{"year":2024,"month":3,"region":"East","category":"Home & Living","sales":16635.6,"profit":2541.51,"quantity":82,"orders":24},{"year":2024,"month":3,"region":"East","category":"Office Supplies","sales":3988.77,"profit":747.75,"quantity":76,"orders":20},{"year":2024,"month":3,"region":"North","category":"Apparel","sales":8851.79,"profit":2126.46,"quantity":63,"orders":17},{"year":2024,"month":3,"region":"North","category":"Electronics","sales":58045.16,"profit":10916.62,"quantity":76,"orders":25},{"year":2024,"month":3,"region":"North","category":"Furniture","sales":44663.84,"profit":5648.48,"quantity":89,"orders":25},{"year":2024,"month":3,"region":"North","category":"Home & Living","sales":14929.31,"profit":2203.48,"quantity":66,"orders":21},{"year":2024,"month":3,"region":"North","category":"Office Supplies","sales":5198.08,"profit":1070.61,"quantity":76,"orders":26},{"year":2024,"month":3,"region":"South","category":"Apparel","sales":3576.81,"profit":911.92,"quantity":27,"orders":9},{"year":2024,"month":3,"region":"South","category":"Electronics","sales":26672.7,"profit":4693.88,"quantity":41,"orders":11},{"year":2024,"month":3,"region":"South","category":"Furniture","sales":19461.61,"profit":2163.44,"quantity":45,"orders":13},{"year":2024,"month":3,"region":"South","category":"Home & Living","sales":14411.0,"profit":2206.25,"quantity":57,"orders":14},{"year":2024,"month":3,"region":"South","category":"Office Supplies","sales":4275.0,"profit":890.37,"quantity":74,"orders":22},{"year":2024,"month":3,"region":"West","category":"Apparel","sales":13369.44,"profit":3388.33,"quantity":87,"orders":30},{"year":2024,"month":3,"region":"West","category":"Electronics","sales":75718.17,"profit":13276.58,"quantity":101,"orders":28},{"year":2024,"month":3,"region":"West","category":"Furniture","sales":17431.43,"profit":2375.89,"quantity":29,"orders":11},{"year":2024,"month":3,"region":"West","category":"Home & Living","sales":12237.81,"profit":1974.78,"quantity":52,"orders":15},{"year":2024,"month":3,"region":"West","category":"Office Supplies","sales":5179.71,"profit":1038.21,"quantity":95,"orders":26},{"year":2024,"month":4,"region":"East","category":"Apparel","sales":10521.84,"profit":2518.82,"quantity":67,"orders":17},{"year":2024,"month":4,"region":"East","category":"Electronics","sales":60120.69,"profit":10179.98,"quantity":71,"orders":19},{"year":2024,"month":4,"region":"East","category":"Furniture","sales":44481.38,"profit":5118.96,"quantity":84,"orders":24},{"year":2024,"month":4,"region":"East","category":"Home & Living","sales":10764.59,"profit":1567.99,"quantity":51,"orders":17},{"year":2024,"month":4,"region":"East","category":"Office Supplies","sales":5418.31,"profit":1068.73,"quantity":90,"orders":26},{"year":2024,"month":4,"region":"North","category":"Apparel","sales":15186.26,"profit":3677.55,"quantity":99,"orders":30},{"year":2024,"month":4,"region":"North","category":"Electronics","sales":58203.68,"profit":11669.01,"quantity":82,"orders":21},{"year":2024,"month":4,"region":"North","category":"Furniture","sales":39614.4,"profit":4977.6,"quantity":88,"orders":24},{"year":2024,"month":4,"region":"North","category":"Home & Living","sales":19416.55,"profit":2792.71,"quantity":86,"orders":25},{"year":2024,"month":4,"region":"North","category":"Office Supplies","sales":6069.51,"profit":1240.99,"quantity":95,"orders":27},{"year":2024,"month":4,"region":"South","category":"Apparel","sales":11781.48,"profit":2777.97,"quantity":77,"orders":23},{"year":2024,"month":4,"region":"South","category":"Electronics","sales":32834.38,"profit":5854.79,"quantity":43,"orders":12},{"year":2024,"month":4,"region":"South","category":"Furniture","sales":15114.89,"profit":1632.78,"quantity":30,"orders":8},{"year":2024,"month":4,"region":"South","category":"Home & Living","sales":10177.34,"profit":1455.16,"quantity":51,"orders":18},{"year":2024,"month":4,"region":"South","category":"Office Supplies","sales":4093.38,"profit":856.8,"quantity":67,"orders":18},{"year":2024,"month":4,"region":"West","category":"Apparel","sales":12172.26,"profit":2944.69,"quantity":74,"orders":24},{"year":2024,"month":4,"region":"West","category":"Electronics","sales":41308.84,"profit":7392.68,"quantity":57,"orders":19},{"year":2024,"month":4,"region":"West","category":"Furniture","sales":55716.57,"profit":7527.89,"quantity":87,"orders":22},{"year":2024,"month":4,"region":"West","category":"Home & Living","sales":16635.77,"profit":2607.67,"quantity":75,"orders":22},{"year":2024,"month":4,"region":"West","category":"Office Supplies","sales":3266.92,"profit":610.66,"quantity":62,"orders":19},{"year":2024,"month":5,"region":"East","category":"Apparel","sales":12011.99,"profit":3147.82,"quantity":77,"orders":27},{"year":2024,"month":5,"region":"East","category":"Electronics","sales":30745.73,"profit":5696.77,"quantity":37,"orders":12},{"year":2024,"month":5,"region":"East","category":"Furniture","sales":28505.26,"profit":3583.95,"quantity":53,"orders":18},{"year":2024,"month":5,"region":"East","category":"Home & Living","sales":10294.94,"profit":1584.75,"quantity":52,"orders":15},{"year":2024,"month":5,"region":"East","category":"Office Supplies","sales":5994.98,"profit":1131.74,"quantity":81,"orders":25},{"year":2024,"month":5,"region":"North","category":"Apparel","sales":15403.64,"profit":4034.38,"quantity":104,"orders":27},{"year":2024,"month":5,"region":"North","category":"Electronics","sales":53325.49,"profit":9467.17,"quantity":77,"orders":22},{"year":2024,"month":5,"region":"North","category":"Furniture","sales":22478.98,"profit":2935.37,"quantity":50,"orders":13},{"year":2024,"month":5,"region":"North","category":"Home & Living","sales":17582.85,"profit":2595.08,"quantity":67,"orders":17},{"year":2024,"month":5,"region":"North","category":"Office Supplies","sales":5894.6,"profit":1173.06,"quantity":93,"orders":22},{"year":2024,"month":5,"region":"South","category":"Apparel","sales":10534.41,"profit":2510.31,"quantity":71,"orders":21},{"year":2024,"month":5,"region":"South","category":"Electronics","sales":46727.82,"profit":8397.98,"quantity":60,"orders":18},{"year":2024,"month":5,"region":"South","category":"Furniture","sales":52997.43,"profit":6475.66,"quantity":87,"orders":23},{"year":2024,"month":5,"region":"South","category":"Home & Living","sales":15153.15,"profit":2277.2,"quantity":62,"orders":18},{"year":2024,"month":5,"region":"South","category":"Office Supplies","sales":5816.63,"profit":1214.37,"quantity":89,"orders":22},{"year":2024,"month":5,"region":"West","category":"Apparel","sales":11093.28,"profit":2782.62,"quantity":74,"orders":20},{"year":2024,"month":5,"region":"West","category":"Electronics","sales":36947.43,"profit":6693.08,"quantity":53,"orders":17},{"year":2024,"month":5,"region":"West","category":"Furniture","sales":30342.95,"profit":4083.2,"quantity":63,"orders":18},{"year":2024,"month":5,"region":"West","category":"Home & Living","sales":11027.23,"profit":1553.0,"quantity":43,"orders":11},{"year":2024,"month":5,"region":"West","category":"Office Supplies","sales":6942.6,"profit":1437.11,"quantity":114,"orders":31},{"year":2024,"month":6,"region":"East","category":"Apparel","sales":10006.69,"profit":2475.41,"quantity":69,"orders":19},{"year":2024,"month":6,"region":"East","category":"Electronics","sales":45749.95,"profit":7920.63,"quantity":68,"orders":19},{"year":2024,"month":6,"region":"East","category":"Furniture","sales":52790.73,"profit":6170.4,"quantity":109,"orders":30},{"year":2024,"month":6,"region":"East","category":"Home & Living","sales":8011.72,"profit":1104.31,"quantity":38,"orders":11},{"year":2024,"month":6,"region":"East","category":"Office Supplies","sales":6159.14,"profit":1267.67,"quantity":104,"orders":30},{"year":2024,"month":6,"region":"North","category":"Apparel","sales":11542.37,"profit":2918.17,"quantity":84,"orders":26},{"year":2024,"month":6,"region":"North","category":"Electronics","sales":41636.55,"profit":6964.95,"quantity":58,"orders":15},{"year":2024,"month":6,"region":"North","category":"Furniture","sales":43734.46,"profit":5156.02,"quantity":87,"orders":24},{"year":2024,"month":6,"region":"North","category":"Home & Living","sales":22159.17,"profit":3292.09,"quantity":87,"orders":24},{"year":2024,"month":6,"region":"North","category":"Office Supplies","sales":2523.67,"profit":488.61,"quantity":38,"orders":13},{"year":2024,"month":6,"region":"South","category":"Apparel","sales":11491.68,"profit":2890.94,"quantity":70,"orders":22},{"year":2024,"month":6,"region":"South","category":"Electronics","sales":28202.24,"profit":5347.99,"quantity":34,"orders":10},{"year":2024,"month":6,"region":"South","category":"Furniture","sales":58855.43,"profit":7058.78,"quantity":110,"orders":26},{"year":2024,"month":6,"region":"South","category":"Home & Living","sales":10315.61,"profit":1564.22,"quantity":55,"orders":18},{"year":2024,"month":6,"region":"South","category":"Office Supplies","sales":5973.14,"profit":1203.75,"quantity":86,"orders":23},{"year":2024,"month":6,"region":"West","category":"Apparel","sales":16759.86,"profit":4111.72,"quantity":130,"orders":32},{"year":2024,"month":6,"region":"West","category":"Electronics","sales":60391.03,"profit":11106.38,"quantity":79,"orders":22},{"year":2024,"month":6,"region":"West","category":"Furniture","sales":34118.12,"profit":3891.87,"quantity":58,"orders":22},{"year":2024,"month":6,"region":"West","category":"Home & Living","sales":27784.91,"profit":4176.08,"quantity":113,"orders":30},{"year":2024,"month":6,"region":"West","category":"Office Supplies","sales":4021.17,"profit":757.23,"quantity":52,"orders":16},{"year":2024,"month":7,"region":"East","category":"Apparel","sales":7124.76,"profit":1858.56,"quantity":47,"orders":14},{"year":2024,"month":7,"region":"East","category":"Electronics","sales":60837.56,"profit":10994.04,"quantity":93,"orders":31},{"year":2024,"month":7,"region":"East","category":"Furniture","sales":43089.06,"profit":5431.65,"quantity":93,"orders":28},{"year":2024,"month":7,"region":"East","category":"Home & Living","sales":15625.94,"profit":2255.6,"quantity":68,"orders":24},{"year":2024,"month":7,"region":"East","category":"Office Supplies","sales":3818.72,"profit":748.27,"quantity":61,"orders":18},{"year":2024,"month":7,"region":"North","category":"Apparel","sales":11360.47,"profit":3027.51,"quantity":74,"orders":24},{"year":2024,"month":7,"region":"North","category":"Electronics","sales":50790.37,"profit":9434.09,"quantity":69,"orders":17},{"year":2024,"month":7,"region":"North","category":"Furniture","sales":61396.16,"profit":7473.28,"quantity":127,"orders":34},{"year":2024,"month":7,"region":"North","category":"Home & Living","sales":14553.86,"profit":2430.79,"quantity":61,"orders":15},{"year":2024,"month":7,"region":"North","category":"Office Supplies","sales":8810.27,"profit":1766.83,"quantity":113,"orders":29},{"year":2024,"month":7,"region":"South","category":"Apparel","sales":5512.61,"profit":1474.47,"quantity":38,"orders":11},{"year":2024,"month":7,"region":"South","category":"Electronics","sales":60908.24,"profit":10693.42,"quantity":87,"orders":25},{"year":2024,"month":7,"region":"South","category":"Furniture","sales":27725.5,"profit":3549.98,"quantity":54,"orders":13},{"year":2024,"month":7,"region":"South","category":"Home & Living","sales":14237.37,"profit":2282.23,"quantity":59,"orders":16},{"year":2024,"month":7,"region":"South","category":"Office Supplies","sales":2774.21,"profit":573.88,"quantity":50,"orders":15},{"year":2024,"month":7,"region":"West","category":"Apparel","sales":8359.96,"profit":1979.92,"quantity":47,"orders":13},{"year":2024,"month":7,"region":"West","category":"Electronics","sales":86493.61,"profit":14894.76,"quantity":123,"orders":35},{"year":2024,"month":7,"region":"West","category":"Furniture","sales":43625.01,"profit":5520.88,"quantity":92,"orders":26},{"year":2024,"month":7,"region":"West","category":"Home & Living","sales":16367.73,"profit":2460.13,"quantity":74,"orders":21},{"year":2024,"month":7,"region":"West","category":"Office Supplies","sales":3310.77,"profit":722.86,"quantity":54,"orders":19},{"year":2024,"month":8,"region":"East","category":"Apparel","sales":2420.45,"profit":640.17,"quantity":21,"orders":11},{"year":2024,"month":8,"region":"East","category":"Electronics","sales":43014.22,"profit":8501.88,"quantity":53,"orders":14},{"year":2024,"month":8,"region":"East","category":"Furniture","sales":20732.24,"profit":2593.24,"quantity":32,"orders":11},{"year":2024,"month":8,"region":"East","category":"Home & Living","sales":17408.04,"profit":2513.37,"quantity":81,"orders":28},{"year":2024,"month":8,"region":"East","category":"Office Supplies","sales":4240.69,"profit":794.83,"quantity":67,"orders":19},{"year":2024,"month":8,"region":"North","category":"Apparel","sales":11440.41,"profit":2743.51,"quantity":82,"orders":25},{"year":2024,"month":8,"region":"North","category":"Electronics","sales":28346.0,"profit":4785.27,"quantity":44,"orders":12},{"year":2024,"month":8,"region":"North","category":"Furniture","sales":37273.49,"profit":5062.44,"quantity":72,"orders":22},{"year":2024,"month":8,"region":"North","category":"Home & Living","sales":15868.67,"profit":2349.28,"quantity":80,"orders":25},{"year":2024,"month":8,"region":"North","category":"Office Supplies","sales":2422.06,"profit":462.02,"quantity":37,"orders":12},{"year":2024,"month":8,"region":"South","category":"Apparel","sales":8845.73,"profit":2140.1,"quantity":55,"orders":19},{"year":2024,"month":8,"region":"South","category":"Electronics","sales":63649.62,"profit":12168.41,"quantity":79,"orders":21},{"year":2024,"month":8,"region":"South","category":"Furniture","sales":45488.12,"profit":6177.42,"quantity":83,"orders":25},{"year":2024,"month":8,"region":"South","category":"Home & Living","sales":6284.55,"profit":975.6,"quantity":36,"orders":10},{"year":2024,"month":8,"region":"South","category":"Office Supplies","sales":3458.33,"profit":645.47,"quantity":57,"orders":17},{"year":2024,"month":8,"region":"West","category":"Apparel","sales":12072.34,"profit":2919.76,"quantity":81,"orders":22},{"year":2024,"month":8,"region":"West","category":"Electronics","sales":48944.28,"profit":9173.6,"quantity":70,"orders":22},{"year":2024,"month":8,"region":"West","category":"Furniture","sales":38229.49,"profit":4546.98,"quantity":79,"orders":25},{"year":2024,"month":8,"region":"West","category":"Home & Living","sales":14434.65,"profit":2183.69,"quantity":63,"orders":20},{"year":2024,"month":8,"region":"West","category":"Office Supplies","sales":3820.85,"profit":750.96,"quantity":68,"orders":20},{"year":2024,"month":9,"region":"East","category":"Apparel","sales":8939.62,"profit":2280.81,"quantity":64,"orders":21},{"year":2024,"month":9,"region":"East","category":"Electronics","sales":46458.28,"profit":8755.37,"quantity":74,"orders":23},{"year":2024,"month":9,"region":"East","category":"Furniture","sales":27937.08,"profit":3430.19,"quantity":72,"orders":19},{"year":2024,"month":9,"region":"East","category":"Home & Living","sales":18097.62,"profit":2883.6,"quantity":88,"orders":22},{"year":2024,"month":9,"region":"East","category":"Office Supplies","sales":5441.24,"profit":1007.44,"quantity":88,"orders":26},{"year":2024,"month":9,"region":"North","category":"Apparel","sales":6323.94,"profit":1581.31,"quantity":54,"orders":17},{"year":2024,"month":9,"region":"North","category":"Electronics","sales":30756.69,"profit":6129.76,"quantity":43,"orders":15},{"year":2024,"month":9,"region":"North","category":"Furniture","sales":35054.51,"profit":4445.6,"quantity":70,"orders":26},{"year":2024,"month":9,"region":"North","category":"Home & Living","sales":10150.41,"profit":1664.55,"quantity":43,"orders":13},{"year":2024,"month":9,"region":"North","category":"Office Supplies","sales":4676.5,"profit":990.14,"quantity":65,"orders":18},{"year":2024,"month":9,"region":"South","category":"Apparel","sales":7743.62,"profit":1902.83,"quantity":55,"orders":14},{"year":2024,"month":9,"region":"South","category":"Electronics","sales":28943.74,"profit":5191.51,"quantity":44,"orders":14},{"year":2024,"month":9,"region":"South","category":"Furniture","sales":16339.89,"profit":1967.32,"quantity":28,"orders":10},{"year":2024,"month":9,"region":"South","category":"Home & Living","sales":18426.76,"profit":2761.58,"quantity":84,"orders":22},{"year":2024,"month":9,"region":"South","category":"Office Supplies","sales":4680.69,"profit":912.7,"quantity":66,"orders":22},{"year":2024,"month":9,"region":"West","category":"Apparel","sales":13146.55,"profit":3364.61,"quantity":95,"orders":31},{"year":2024,"month":9,"region":"West","category":"Electronics","sales":42158.64,"profit":7633.28,"quantity":53,"orders":15},{"year":2024,"month":9,"region":"West","category":"Furniture","sales":45052.63,"profit":5564.38,"quantity":90,"orders":30},{"year":2024,"month":9,"region":"West","category":"Home & Living","sales":14104.93,"profit":2042.77,"quantity":56,"orders":18},{"year":2024,"month":9,"region":"West","category":"Office Supplies","sales":3252.75,"profit":666.76,"quantity":56,"orders":16},{"year":2024,"month":10,"region":"East","category":"Apparel","sales":13008.11,"profit":3182.65,"quantity":99,"orders":26},{"year":2024,"month":10,"region":"East","category":"Electronics","sales":35141.45,"profit":6424.72,"quantity":47,"orders":14},{"year":2024,"month":10,"region":"East","category":"Furniture","sales":17635.25,"profit":1944.15,"quantity":29,"orders":10},{"year":2024,"month":10,"region":"East","category":"Home & Living","sales":13288.9,"profit":1852.47,"quantity":80,"orders":23},{"year":2024,"month":10,"region":"East","category":"Office Supplies","sales":2199.68,"profit":428.86,"quantity":34,"orders":11},{"year":2024,"month":10,"region":"North","category":"Apparel","sales":16678.9,"profit":3995.48,"quantity":119,"orders":29},{"year":2024,"month":10,"region":"North","category":"Electronics","sales":80445.49,"profit":15358.34,"quantity":107,"orders":29},{"year":2024,"month":10,"region":"North","category":"Furniture","sales":59684.39,"profit":7571.7,"quantity":90,"orders":23},{"year":2024,"month":10,"region":"North","category":"Home & Living","sales":13973.48,"profit":2235.88,"quantity":66,"orders":17},{"year":2024,"month":10,"region":"North","category":"Office Supplies","sales":3925.79,"profit":779.92,"quantity":55,"orders":14},{"year":2024,"month":10,"region":"South","category":"Apparel","sales":8548.33,"profit":2135.3,"quantity":83,"orders":25},{"year":2024,"month":10,"region":"South","category":"Electronics","sales":73974.39,"profit":13377.25,"quantity":98,"orders":26},{"year":2024,"month":10,"region":"South","category":"Furniture","sales":31549.31,"profit":4373.59,"quantity":45,"orders":11},{"year":2024,"month":10,"region":"South","category":"Home & Living","sales":5586.55,"profit":743.65,"quantity":35,"orders":9},{"year":2024,"month":10,"region":"South","category":"Office Supplies","sales":3247.02,"profit":623.62,"quantity":43,"orders":16},{"year":2024,"month":10,"region":"West","category":"Apparel","sales":5722.75,"profit":1589.31,"quantity":37,"orders":12},{"year":2024,"month":10,"region":"West","category":"Electronics","sales":54306.54,"profit":9975.4,"quantity":69,"orders":19},{"year":2024,"month":10,"region":"West","category":"Furniture","sales":46402.25,"profit":5428.61,"quantity":90,"orders":29},{"year":2024,"month":10,"region":"West","category":"Home & Living","sales":27566.02,"profit":3928.06,"quantity":112,"orders":29},{"year":2024,"month":10,"region":"West","category":"Office Supplies","sales":5856.19,"profit":1231.52,"quantity":93,"orders":24},{"year":2024,"month":11,"region":"East","category":"Apparel","sales":7260.2,"profit":1923.28,"quantity":56,"orders":18},{"year":2024,"month":11,"region":"East","category":"Electronics","sales":53438.42,"profit":9501.3,"quantity":86,"orders":30},{"year":2024,"month":11,"region":"East","category":"Furniture","sales":50737.44,"profit":6615.44,"quantity":102,"orders":28},{"year":2024,"month":11,"region":"East","category":"Home & Living","sales":17556.37,"profit":2864.23,"quantity":84,"orders":28},{"year":2024,"month":11,"region":"East","category":"Office Supplies","sales":4529.6,"profit":943.7,"quantity":74,"orders":20},{"year":2024,"month":11,"region":"North","category":"Apparel","sales":15447.76,"profit":3748.03,"quantity":99,"orders":27},{"year":2024,"month":11,"region":"North","category":"Electronics","sales":58456.63,"profit":10765.8,"quantity":71,"orders":25},{"year":2024,"month":11,"region":"North","category":"Furniture","sales":47883.66,"profit":6230.28,"quantity":109,"orders":29},{"year":2024,"month":11,"region":"North","category":"Home & Living","sales":31810.43,"profit":4575.05,"quantity":136,"orders":33},{"year":2024,"month":11,"region":"North","category":"Office Supplies","sales":4872.39,"profit":961.3,"quantity":76,"orders":20},{"year":2024,"month":11,"region":"South","category":"Apparel","sales":12766.06,"profit":3249.79,"quantity":88,"orders":28},{"year":2024,"month":11,"region":"South","category":"Electronics","sales":52939.35,"profit":9819.21,"quantity":55,"orders":15},{"year":2024,"month":11,"region":"South","category":"Furniture","sales":30901.79,"profit":3591.56,"quantity":56,"orders":16},{"year":2024,"month":11,"region":"South","category":"Home & Living","sales":23099.12,"profit":3606.53,"quantity":112,"orders":33},{"year":2024,"month":11,"region":"South","category":"Office Supplies","sales":3269.99,"profit":650.97,"quantity":51,"orders":16},{"year":2024,"month":11,"region":"West","category":"Apparel","sales":4936.27,"profit":1305.49,"quantity":35,"orders":15},{"year":2024,"month":11,"region":"West","category":"Electronics","sales":72596.42,"profit":12788.64,"quantity":115,"orders":30},{"year":2024,"month":11,"region":"West","category":"Furniture","sales":56343.98,"profit":6573.95,"quantity":113,"orders":30},{"year":2024,"month":11,"region":"West","category":"Home & Living","sales":11233.15,"profit":1558.57,"quantity":57,"orders":15},{"year":2024,"month":11,"region":"West","category":"Office Supplies","sales":5427.76,"profit":1109.7,"quantity":78,"orders":23},{"year":2024,"month":12,"region":"East","category":"Apparel","sales":12025.66,"profit":3034.75,"quantity":87,"orders":22},{"year":2024,"month":12,"region":"East","category":"Electronics","sales":45857.81,"profit":8171.13,"quantity":61,"orders":23},{"year":2024,"month":12,"region":"East","category":"Furniture","sales":37230.5,"profit":4704.99,"quantity":69,"orders":22},{"year":2024,"month":12,"region":"East","category":"Home & Living","sales":18877.39,"profit":2912.33,"quantity":72,"orders":17},{"year":2024,"month":12,"region":"East","category":"Office Supplies","sales":3421.95,"profit":681.75,"quantity":50,"orders":17},{"year":2024,"month":12,"region":"North","category":"Apparel","sales":9289.03,"profit":2309.18,"quantity":72,"orders":20},{"year":2024,"month":12,"region":"North","category":"Electronics","sales":70668.51,"profit":12453.93,"quantity":93,"orders":33},{"year":2024,"month":12,"region":"North","category":"Furniture","sales":61142.91,"profit":7172.37,"quantity":123,"orders":33},{"year":2024,"month":12,"region":"North","category":"Home & Living","sales":26075.91,"profit":4027.95,"quantity":104,"orders":31},{"year":2024,"month":12,"region":"North","category":"Office Supplies","sales":3737.04,"profit":720.28,"quantity":46,"orders":14},{"year":2024,"month":12,"region":"South","category":"Apparel","sales":11004.67,"profit":2642.88,"quantity":75,"orders":24},{"year":2024,"month":12,"region":"South","category":"Electronics","sales":84588.79,"profit":14408.39,"quantity":96,"orders":29},{"year":2024,"month":12,"region":"South","category":"Furniture","sales":48048.64,"profit":5340.16,"quantity":86,"orders":27},{"year":2024,"month":12,"region":"South","category":"Home & Living","sales":21306.85,"profit":3180.42,"quantity":87,"orders":24},{"year":2024,"month":12,"region":"South","category":"Office Supplies","sales":6789.51,"profit":1426.48,"quantity":95,"orders":32},{"year":2024,"month":12,"region":"West","category":"Apparel","sales":19546.12,"profit":4888.62,"quantity":132,"orders":35},{"year":2024,"month":12,"region":"West","category":"Electronics","sales":74226.67,"profit":13250.96,"quantity":88,"orders":27},{"year":2024,"month":12,"region":"West","category":"Furniture","sales":29289.65,"profit":3545.84,"quantity":58,"orders":15},{"year":2024,"month":12,"region":"West","category":"Home & Living","sales":22526.36,"profit":3192.79,"quantity":98,"orders":27},{"year":2024,"month":12,"region":"West","category":"Office Supplies","sales":2706.64,"profit":497.56,"quantity":50,"orders":15},{"year":2025,"month":1,"region":"East","category":"Apparel","sales":7174.27,"profit":1764.76,"quantity":47,"orders":15},{"year":2025,"month":1,"region":"East","category":"Electronics","sales":55406.22,"profit":10543.75,"quantity":75,"orders":20},{"year":2025,"month":1,"region":"East","category":"Furniture","sales":43550.22,"profit":5437.44,"quantity":81,"orders":22},{"year":2025,"month":1,"region":"East","category":"Home & Living","sales":7285.05,"profit":1176.08,"quantity":36,"orders":11},{"year":2025,"month":1,"region":"East","category":"Office Supplies","sales":4531.78,"profit":895.78,"quantity":76,"orders":23},{"year":2025,"month":1,"region":"North","category":"Apparel","sales":11265.42,"profit":2778.35,"quantity":81,"orders":22},{"year":2025,"month":1,"region":"North","category":"Electronics","sales":36812.07,"profit":6134.7,"quantity":53,"orders":13},{"year":2025,"month":1,"region":"North","category":"Furniture","sales":29095.44,"profit":3403.03,"quantity":53,"orders":16},{"year":2025,"month":1,"region":"North","category":"Home & Living","sales":22846.97,"profit":3453.13,"quantity":103,"orders":31},{"year":2025,"month":1,"region":"North","category":"Office Supplies","sales":8974.4,"profit":1816.95,"quantity":128,"orders":33},{"year":2025,"month":1,"region":"South","category":"Apparel","sales":5553.73,"profit":1312.24,"quantity":41,"orders":12},{"year":2025,"month":1,"region":"South","category":"Electronics","sales":74084.65,"profit":13188.19,"quantity":90,"orders":27},{"year":2025,"month":1,"region":"South","category":"Furniture","sales":42581.75,"profit":4963.88,"quantity":81,"orders":25},{"year":2025,"month":1,"region":"South","category":"Home & Living","sales":20513.91,"profit":3258.88,"quantity":80,"orders":21},{"year":2025,"month":1,"region":"South","category":"Office Supplies","sales":3415.98,"profit":698.94,"quantity":48,"orders":13},{"year":2025,"month":1,"region":"West","category":"Apparel","sales":10538.96,"profit":2658.91,"quantity":71,"orders":18},{"year":2025,"month":1,"region":"West","category":"Electronics","sales":67921.03,"profit":12220.43,"quantity":94,"orders":28},{"year":2025,"month":1,"region":"West","category":"Furniture","sales":55330.7,"profit":6654.79,"quantity":104,"orders":33},{"year":2025,"month":1,"region":"West","category":"Home & Living","sales":22061.84,"profit":3515.29,"quantity":105,"orders":26},{"year":2025,"month":1,"region":"West","category":"Office Supplies","sales":3217.77,"profit":637.35,"quantity":56,"orders":15},{"year":2025,"month":2,"region":"East","category":"Apparel","sales":10680.14,"profit":2629.21,"quantity":73,"orders":19},{"year":2025,"month":2,"region":"East","category":"Electronics","sales":61916.76,"profit":10551.2,"quantity":81,"orders":22},{"year":2025,"month":2,"region":"East","category":"Furniture","sales":16847.7,"profit":1898.43,"quantity":38,"orders":11},{"year":2025,"month":2,"region":"East","category":"Home & Living","sales":18172.11,"profit":2870.16,"quantity":78,"orders":23},{"year":2025,"month":2,"region":"East","category":"Office Supplies","sales":5745.52,"profit":1089.09,"quantity":92,"orders":27},{"year":2025,"month":2,"region":"North","category":"Apparel","sales":12995.17,"profit":3240.58,"quantity":81,"orders":18},{"year":2025,"month":2,"region":"North","category":"Electronics","sales":38866.41,"profit":7351.97,"quantity":47,"orders":13},{"year":2025,"month":2,"region":"North","category":"Furniture","sales":39954.52,"profit":4803.06,"quantity":71,"orders":19},{"year":2025,"month":2,"region":"North","category":"Home & Living","sales":16951.96,"profit":2524.86,"quantity":81,"orders":24},{"year":2025,"month":2,"region":"North","category":"Office Supplies","sales":6366.29,"profit":1208.27,"quantity":95,"orders":29},{"year":2025,"month":2,"region":"South","category":"Apparel","sales":4161.32,"profit":1022.15,"quantity":39,"orders":11},{"year":2025,"month":2,"region":"South","category":"Electronics","sales":47342.46,"profit":8040.14,"quantity":59,"orders":16},{"year":2025,"month":2,"region":"South","category":"Furniture","sales":45651.59,"profit":5178.54,"quantity":82,"orders":20},{"year":2025,"month":2,"region":"South","category":"Home & Living","sales":15541.94,"profit":2184.98,"quantity":64,"orders":21},{"year":2025,"month":2,"region":"South","category":"Office Supplies","sales":3692.87,"profit":729.63,"quantity":68,"orders":18},{"year":2025,"month":2,"region":"West","category":"Apparel","sales":13965.34,"profit":3413.34,"quantity":108,"orders":30},{"year":2025,"month":2,"region":"West","category":"Electronics","sales":70593.85,"profit":12485.06,"quantity":90,"orders":22},{"year":2025,"month":2,"region":"West","category":"Furniture","sales":55149.35,"profit":6555.71,"quantity":99,"orders":31},{"year":2025,"month":2,"region":"West","category":"Home & Living","sales":11178.39,"profit":1633.26,"quantity":45,"orders":12},{"year":2025,"month":2,"region":"West","category":"Office Supplies","sales":6260.29,"profit":1261.49,"quantity":94,"orders":25},{"year":2025,"month":3,"region":"East","category":"Apparel","sales":8886.87,"profit":2255.58,"quantity":65,"orders":19},{"year":2025,"month":3,"region":"East","category":"Electronics","sales":68086.3,"profit":11327.91,"quantity":88,"orders":26},{"year":2025,"month":3,"region":"East","category":"Furniture","sales":27957.67,"profit":3377.94,"quantity":60,"orders":19},{"year":2025,"month":3,"region":"East","category":"Home & Living","sales":12867.03,"profit":1935.48,"quantity":57,"orders":19},{"year":2025,"month":3,"region":"East","category":"Office Supplies","sales":3301.78,"profit":668.97,"quantity":49,"orders":16},{"year":2025,"month":3,"region":"North","category":"Apparel","sales":7444.58,"profit":1804.35,"quantity":52,"orders":15},{"year":2025,"month":3,"region":"North","category":"Electronics","sales":56346.02,"profit":9685.86,"quantity":76,"orders":18},{"year":2025,"month":3,"region":"North","category":"Furniture","sales":51053.56,"profit":6110.46,"quantity":89,"orders":26},{"year":2025,"month":3,"region":"North","category":"Home & Living","sales":12065.02,"profit":1995.49,"quantity":44,"orders":13},{"year":2025,"month":3,"region":"North","category":"Office Supplies","sales":2339.75,"profit":481.14,"quantity":53,"orders":17},{"year":2025,"month":3,"region":"South","category":"Apparel","sales":10219.24,"profit":2516.08,"quantity":75,"orders":20},{"year":2025,"month":3,"region":"South","category":"Electronics","sales":40210.0,"profit":7028.36,"quantity":42,"orders":12},{"year":2025,"month":3,"region":"South","category":"Furniture","sales":17968.79,"profit":1838.64,"quantity":36,"orders":10},{"year":2025,"month":3,"region":"South","category":"Home & Living","sales":6843.83,"profit":959.47,"quantity":38,"orders":12},{"year":2025,"month":3,"region":"South","category":"Office Supplies","sales":2506.85,"profit":482.18,"quantity":29,"orders":10},{"year":2025,"month":3,"region":"West","category":"Apparel","sales":15995.93,"profit":4099.97,"quantity":108,"orders":27},{"year":2025,"month":3,"region":"West","category":"Electronics","sales":85329.77,"profit":15762.06,"quantity":112,"orders":32},{"year":2025,"month":3,"region":"West","category":"Furniture","sales":30285.73,"profit":3621.65,"quantity":65,"orders":21},{"year":2025,"month":3,"region":"West","category":"Home & Living","sales":26695.59,"profit":3932.65,"quantity":118,"orders":30},{"year":2025,"month":3,"region":"West","category":"Office Supplies","sales":3023.89,"profit":602.19,"quantity":41,"orders":12},{"year":2025,"month":4,"region":"East","category":"Apparel","sales":14442.05,"profit":3493.51,"quantity":111,"orders":28},{"year":2025,"month":4,"region":"East","category":"Electronics","sales":57809.28,"profit":11045.64,"quantity":77,"orders":25},{"year":2025,"month":4,"region":"East","category":"Furniture","sales":25480.62,"profit":3154.79,"quantity":50,"orders":14},{"year":2025,"month":4,"region":"East","category":"Home & Living","sales":24732.05,"profit":3813.17,"quantity":107,"orders":29},{"year":2025,"month":4,"region":"East","category":"Office Supplies","sales":3287.16,"profit":679.23,"quantity":56,"orders":17},{"year":2025,"month":4,"region":"North","category":"Apparel","sales":11131.79,"profit":2762.48,"quantity":69,"orders":18},{"year":2025,"month":4,"region":"North","category":"Electronics","sales":48238.0,"profit":9122.92,"quantity":68,"orders":21},{"year":2025,"month":4,"region":"North","category":"Furniture","sales":44000.13,"profit":5224.25,"quantity":99,"orders":28},{"year":2025,"month":4,"region":"North","category":"Home & Living","sales":15717.93,"profit":2490.34,"quantity":68,"orders":15},{"year":2025,"month":4,"region":"North","category":"Office Supplies","sales":5003.42,"profit":993.9,"quantity":77,"orders":24},{"year":2025,"month":4,"region":"South","category":"Apparel","sales":6110.3,"profit":1464.49,"quantity":42,"orders":14},{"year":2025,"month":4,"region":"South","category":"Electronics","sales":42305.97,"profit":7655.97,"quantity":50,"orders":12},{"year":2025,"month":4,"region":"South","category":"Furniture","sales":59103.92,"profit":7088.53,"quantity":115,"orders":26},{"year":2025,"month":4,"region":"South","category":"Home & Living","sales":13370.64,"profit":1904.92,"quantity":67,"orders":17},{"year":2025,"month":4,"region":"South","category":"Office Supplies","sales":2616.69,"profit":474.61,"quantity":45,"orders":12},{"year":2025,"month":4,"region":"West","category":"Apparel","sales":8374.63,"profit":2004.38,"quantity":62,"orders":17},{"year":2025,"month":4,"region":"West","category":"Electronics","sales":63835.47,"profit":11234.7,"quantity":85,"orders":24},{"year":2025,"month":4,"region":"West","category":"Furniture","sales":26337.0,"profit":3310.78,"quantity":50,"orders":14},{"year":2025,"month":4,"region":"West","category":"Home & Living","sales":18895.54,"profit":2953.8,"quantity":74,"orders":16},{"year":2025,"month":4,"region":"West","category":"Office Supplies","sales":3366.84,"profit":711.64,"quantity":57,"orders":17},{"year":2025,"month":5,"region":"East","category":"Apparel","sales":10045.78,"profit":2642.61,"quantity":69,"orders":18},{"year":2025,"month":5,"region":"East","category":"Electronics","sales":57328.41,"profit":10506.8,"quantity":70,"orders":17},{"year":2025,"month":5,"region":"East","category":"Furniture","sales":44877.87,"profit":5112.49,"quantity":73,"orders":17},{"year":2025,"month":5,"region":"East","category":"Home & Living","sales":20552.53,"profit":3245.3,"quantity":107,"orders":31},{"year":2025,"month":5,"region":"East","category":"Office Supplies","sales":4329.25,"profit":848.14,"quantity":76,"orders":20},{"year":2025,"month":5,"region":"North","category":"Apparel","sales":13381.32,"profit":3284.94,"quantity":94,"orders":28},{"year":2025,"month":5,"region":"North","category":"Electronics","sales":81450.75,"profit":14609.24,"quantity":116,"orders":29},{"year":2025,"month":5,"region":"North","category":"Furniture","sales":52454.84,"profit":5959.31,"quantity":130,"orders":33},{"year":2025,"month":5,"region":"North","category":"Home & Living","sales":13753.81,"profit":1910.24,"quantity":55,"orders":15},{"year":2025,"month":5,"region":"North","category":"Office Supplies","sales":4536.97,"profit":881.28,"quantity":93,"orders":26},{"year":2025,"month":5,"region":"South","category":"Apparel","sales":7604.65,"profit":2000.75,"quantity":57,"orders":18},{"year":2025,"month":5,"region":"South","category":"Electronics","sales":71249.77,"profit":13206.7,"quantity":86,"orders":24},{"year":2025,"month":5,"region":"South","category":"Furniture","sales":52697.09,"profit":6644.78,"quantity":103,"orders":28},{"year":2025,"month":5,"region":"South","category":"Home & Living","sales":18339.46,"profit":2931.28,"quantity":77,"orders":21},{"year":2025,"month":5,"region":"South","category":"Office Supplies","sales":4087.86,"profit":838.93,"quantity":83,"orders":20},{"year":2025,"month":5,"region":"West","category":"Apparel","sales":7191.6,"profit":1737.62,"quantity":64,"orders":16},{"year":2025,"month":5,"region":"West","category":"Electronics","sales":45132.76,"profit":8224.13,"quantity":57,"orders":14},{"year":2025,"month":5,"region":"West","category":"Furniture","sales":31302.06,"profit":3837.76,"quantity":52,"orders":16},{"year":2025,"month":5,"region":"West","category":"Home & Living","sales":26651.33,"profit":4004.88,"quantity":107,"orders":28},{"year":2025,"month":5,"region":"West","category":"Office Supplies","sales":6697.73,"profit":1351.01,"quantity":92,"orders":23},{"year":2025,"month":6,"region":"East","category":"Apparel","sales":6480.56,"profit":1660.61,"quantity":48,"orders":12},{"year":2025,"month":6,"region":"East","category":"Electronics","sales":68751.47,"profit":12103.17,"quantity":99,"orders":25},{"year":2025,"month":6,"region":"East","category":"Furniture","sales":22771.14,"profit":3276.81,"quantity":42,"orders":14},{"year":2025,"month":6,"region":"East","category":"Home & Living","sales":13791.19,"profit":2105.69,"quantity":60,"orders":17},{"year":2025,"month":6,"region":"East","category":"Office Supplies","sales":3501.74,"profit":700.09,"quantity":53,"orders":14},{"year":2025,"month":6,"region":"North","category":"Apparel","sales":15679.11,"profit":3991.93,"quantity":107,"orders":35},{"year":2025,"month":6,"region":"North","category":"Electronics","sales":62296.47,"profit":11131.7,"quantity":79,"orders":24},{"year":2025,"month":6,"region":"North","category":"Furniture","sales":42771.37,"profit":4929.09,"quantity":73,"orders":22},{"year":2025,"month":6,"region":"North","category":"Home & Living","sales":9199.31,"profit":1433.42,"quantity":51,"orders":15},{"year":2025,"month":6,"region":"North","category":"Office Supplies","sales":6926.54,"profit":1380.65,"quantity":100,"orders":24},{"year":2025,"month":6,"region":"South","category":"Apparel","sales":9587.66,"profit":2475.41,"quantity":74,"orders":21},{"year":2025,"month":6,"region":"South","category":"Electronics","sales":44152.07,"profit":8018.36,"quantity":63,"orders":17},{"year":2025,"month":6,"region":"South","category":"Furniture","sales":45738.13,"profit":5547.15,"quantity":78,"orders":22},{"year":2025,"month":6,"region":"South","category":"Home & Living","sales":23584.47,"profit":3424.39,"quantity":104,"orders":31},{"year":2025,"month":6,"region":"South","category":"Office Supplies","sales":3284.25,"profit":626.02,"quantity":45,"orders":11},{"year":2025,"month":6,"region":"West","category":"Apparel","sales":18914.67,"profit":4645.22,"quantity":115,"orders":36},{"year":2025,"month":6,"region":"West","category":"Electronics","sales":69727.74,"profit":12860.41,"quantity":88,"orders":27},{"year":2025,"month":6,"region":"West","category":"Furniture","sales":45795.37,"profit":5118.61,"quantity":95,"orders":25},{"year":2025,"month":6,"region":"West","category":"Home & Living","sales":22680.64,"profit":3563.39,"quantity":98,"orders":29},{"year":2025,"month":6,"region":"West","category":"Office Supplies","sales":7829.2,"profit":1625.3,"quantity":102,"orders":29}];
+
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const CAT_COLORS = {
+  'Electronics':'#2DD4BF',
+  'Furniture':'#A78BFA',
+  'Apparel':'#F5B942',
+  'Office Supplies':'#60A5FA',
+  'Home & Living':'#F1685E'
+};
+const REGION_COLORS = {
+  'North':'#2DD4BF','South':'#F5B942','East':'#60A5FA','West':'#A78BFA'
+};
+const YEARS = [...new Set(RAW.map(d=>d.year))].sort();
+const REGIONS = [...new Set(RAW.map(d=>d.region))].sort();
+const CATEGORIES = [...new Set(RAW.map(d=>d.category))].sort();
+
+document.getElementById('rowcount').textContent = RAW.length.toLocaleString();
+
+/* =========================== STATE =========================== */
+const state = { years: new Set(YEARS), regions: new Set(REGIONS), categories: new Set(CATEGORIES), view:'overview' };
+
+/* =========================== HELPERS =========================== */
+const fmtUSD = (v, compact=true) => {
+  if(compact){
+    if(Math.abs(v)>=1e6) return '$'+(v/1e6).toFixed(2)+'M';
+    if(Math.abs(v)>=1e3) return '$'+(v/1e3).toFixed(1)+'K';
+  }
+  return '$'+v.toLocaleString(undefined,{maximumFractionDigits:0});
+};
+const fmtNum = v => v.toLocaleString();
+const monthKey = (y,m) => y*100+m;
+const monthLabel = (y,m) => MONTH_NAMES[m-1]+" '"+String(y).slice(2);
+
+function filteredData(){
+  return RAW.filter(d => state.years.has(d.year) && state.regions.has(d.region) && state.categories.has(d.category));
+}
+
+function monthlySeries(data, keys){
+  // returns sorted array of {year,month,label, ...sums}
+  const map = new Map();
+  data.forEach(d=>{
+    const k = monthKey(d.year,d.month);
+    if(!map.has(k)) map.set(k, {year:d.year, month:d.month, sales:0, profit:0, quantity:0, orders:0});
+    const o = map.get(k);
+    keys.forEach(key=>o[key]+=d[key]);
+  });
+  return [...map.values()].sort((a,b)=>monthKey(a.year,a.month)-monthKey(b.year,b.month));
+}
+
+function groupSum(data, field){
+  const map = new Map();
+  data.forEach(d=>{
+    if(!map.has(d[field])) map.set(d[field], {sales:0,profit:0,quantity:0,orders:0});
+    const o = map.get(d[field]);
+    o.sales+=d.sales; o.profit+=d.profit; o.quantity+=d.quantity; o.orders+=d.orders;
+  });
+  return map;
+}
+
+/* =========================== CHART DEFAULTS =========================== */
+Chart.defaults.font.family = "'IBM Plex Mono', monospace";
+Chart.defaults.color = '#7C8797';
+Chart.defaults.borderColor = '#202938';
+const gridCfg = { color:'#171E29', drawTicks:false };
+const tickCfg = { font:{size:10.5}, color:'#7C8797' };
+
+const charts = {};
+function upsertChart(id, config){
+  if(charts[id]){ charts[id].destroy(); }
+  const ctx = document.getElementById(id).getContext('2d');
+  charts[id] = new Chart(ctx, config);
+  return charts[id];
+}
+
+/* =========================== FILTER CHIPS =========================== */
+function buildChips(containerId, values, stateSet, colorMap){
+  const el = document.getElementById(containerId);
+  el.innerHTML = '';
+  el.style.display='flex'; el.style.gap='6px'; el.style.flexWrap='wrap';
+  values.forEach(v=>{
+    const chip = document.createElement('div');
+    chip.className = 'chip' + (stateSet.has(v) ? ' active':'');
+    chip.textContent = v;
+    if(colorMap && colorMap[v] && stateSet.has(v)){
+      chip.style.borderColor = colorMap[v];
+      chip.style.color = colorMap[v];
+      chip.style.background = colorMap[v]+'20';
+    }
+    chip.onclick = () => {
+      if(stateSet.has(v)){
+        if(stateSet.size>1) stateSet.delete(v);
+      } else {
+        stateSet.add(v);
+      }
+      renderChips(); renderAll();
+    };
+    el.appendChild(chip);
+  });
+}
+function renderChips(){
+  buildChips('yearChips', YEARS, state.years, null);
+  buildChips('regionChips', REGIONS, state.regions, REGION_COLORS);
+  buildChips('categoryChips', CATEGORIES, state.categories, CAT_COLORS);
+}
+
+document.getElementById('resetBtn').onclick = () => {
+  state.years = new Set(YEARS); state.regions = new Set(REGIONS); state.categories = new Set(CATEGORIES);
+  renderChips(); renderAll();
+};
+
+/* =========================== NAVIGATION =========================== */
+const pageMeta = {
+  overview: {title:'Overview', sub:'Sales, profit and growth across every region and category.'},
+  trends: {title:'Sales Trends', sub:'Time-series view of how sales, profit and volume move month to month.'},
+  category: {title:'Category Mix', sub:'Where the sales and margin come from, by product category.'},
+  regional: {title:'Regional', sub:'Performance broken down by region.'}
+};
+document.getElementById('nav').addEventListener('click', (e)=>{
+  const btn = e.target.closest('.nav-btn');
+  if(!btn) return;
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const v = btn.dataset.view;
+  state.view = v;
+  document.querySelectorAll('.view').forEach(sec=>sec.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.getElementById('pageTitle').textContent = pageMeta[v].title;
+  document.getElementById('pageSub').textContent = pageMeta[v].sub;
+  renderAll();
+});
+
+/* =========================== TICKER =========================== */
+function buildTicker(){
+  const data = filteredData();
+  const byCat = groupSum(data,'category');
+  const items = [];
+  [...byCat.entries()].forEach(([cat,o])=>{
+    const margin = (o.profit/o.sales*100).toFixed(1);
+    items.push({label:cat, value:fmtUSD(o.sales), delta:margin+'% margin', up: o.profit>0});
+  });
+  const byRegion = groupSum(data,'region');
+  [...byRegion.entries()].forEach(([reg,o])=>{
+    items.push({label:reg+' region', value:fmtUSD(o.sales), delta:fmtNum(o.orders)+' orders', up:true});
+  });
+  const track = document.getElementById('ticker');
+  const html = items.map(it=>`<div class="ticker-item"><b>${it.label}</b> ${it.value} <span class="${it.up?'ticker-up':'ticker-down'}">${it.up?'▲':'▼'} ${it.delta}</span></div>`).join('');
+  track.innerHTML = html + html; // duplicate for seamless loop
+}
+
+/* =========================== KPI CARDS =========================== */
+function renderKPIs(){
+  const data = filteredData();
+  const totalSales = data.reduce((s,d)=>s+d.sales,0);
+  const totalProfit = data.reduce((s,d)=>s+d.profit,0);
+  const totalOrders = data.reduce((s,d)=>s+d.orders,0);
+  const margin = totalSales? (totalProfit/totalSales*100):0;
+
+  const months = monthlySeries(data,['sales','profit','quantity','orders']);
+  let growth = 0;
+  if(months.length>=2){
+    const mid = Math.ceil(months.length/2);
+    const first = months.slice(0,mid).reduce((s,m)=>s+m.sales,0);
+    const second = months.slice(mid).reduce((s,m)=>s+m.sales,0);
+    growth = first? ((second-first)/first*100) : 0;
+  }
+
+  document.getElementById('kpiSales').textContent = fmtUSD(totalSales);
+  document.getElementById('kpiSalesDelta').textContent = fmtNum(data.length)+' line items in view';
+  document.getElementById('kpiProfit').textContent = fmtUSD(totalProfit);
+  document.getElementById('kpiProfitDelta').textContent = margin.toFixed(1)+'% profit margin';
+  const gEl = document.getElementById('kpiGrowth');
+  gEl.textContent = (growth>=0?'+':'')+growth.toFixed(1)+'%';
+  gEl.parentElement.querySelector('.kpi-delta').className = 'kpi-delta '+(growth>=0?'up':'down');
+  document.getElementById('kpiOrders').textContent = fmtNum(totalOrders);
+  document.getElementById('kpiOrdersDelta').textContent = totalOrders? fmtUSD(totalSales/totalOrders)+' avg order value':'—';
+
+  document.getElementById('filterCount').textContent =
+    (state.years.size===YEARS.length?'ALL YEARS':[...state.years].join(', ')) + ' · ' +
+    (state.regions.size===REGIONS.length?'ALL REGIONS':state.regions.size+' regions') + ' · ' +
+    (state.categories.size===CATEGORIES.length?'ALL CATEGORIES':state.categories.size+' categories');
+}
+
+/* =========================== OVERVIEW VIEW =========================== */
+function renderOverview(){
+  const data = filteredData();
+  const months = monthlySeries(data, ['sales','profit','quantity','orders']);
+  const labels = months.map(m=>monthLabel(m.year,m.month));
+
+  upsertChart('chartOverviewTrend', {
+    type:'line',
+    data:{ labels, datasets:[
+      {label:'Sales', data:months.map(m=>m.sales), borderColor:'#2DD4BF', backgroundColor:'rgba(45,212,191,0.08)', fill:true, tension:0.35, pointRadius:0, borderWidth:2, yAxisID:'y'},
+      {label:'Profit', data:months.map(m=>m.profit), borderColor:'#F5B942', backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2, yAxisID:'y1'}
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{
+        x:{grid:gridCfg, ticks:{...tickCfg, maxRotation:0, autoSkip:true, maxTicksLimit:10}},
+        y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}, position:'left'},
+        y1:{grid:{display:false}, ticks:{...tickCfg, callback:v=>fmtUSD(v)}, position:'right'}
+      }
+    }
+  });
+
+  const byCat = groupSum(data,'category');
+  const catLabels = [...byCat.keys()];
+  upsertChart('chartOverviewDonut', {
+    type:'doughnut',
+    data:{ labels:catLabels, datasets:[{ data:catLabels.map(c=>byCat.get(c).sales), backgroundColor:catLabels.map(c=>CAT_COLORS[c]), borderColor:'#10151D', borderWidth:2 }]},
+    options:{ responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{legend:{position:'bottom', labels:{boxWidth:8, boxHeight:8, padding:12, font:{size:10.5}}}, tooltip:{callbacks:{label:(c)=>c.label+': '+fmtUSD(c.raw)}}} }
+  });
+
+  const byRegion = groupSum(data,'region');
+  const regLabels = [...byRegion.keys()];
+  upsertChart('chartOverviewRegion', {
+    type:'bar',
+    data:{ labels:regLabels, datasets:[{ data:regLabels.map(r=>byRegion.get(r).sales), backgroundColor:regLabels.map(r=>REGION_COLORS[r]), borderRadius:4, maxBarThickness:36 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>fmtUSD(c.raw)}}},
+      scales:{ x:{grid:{display:false}, ticks:tickCfg}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+
+  const catMargin = catLabels.map(c=>{
+    const o = byCat.get(c); return o.sales? (o.profit/o.sales*100):0;
+  });
+  upsertChart('chartOverviewMargin', {
+    type:'bar',
+    data:{ labels:catLabels, datasets:[{ data:catMargin, backgroundColor:catLabels.map(c=>CAT_COLORS[c]), borderRadius:4, maxBarThickness:30 }]},
+    options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>c.raw.toFixed(1)+'%'}}},
+      scales:{ x:{grid:gridCfg, ticks:{...tickCfg, callback:v=>v+'%'}}, y:{grid:{display:false}, ticks:{...tickCfg, font:{size:10}}} } }
+  });
+
+  const aov = months.map(m=> m.orders? m.sales/m.orders : 0);
+  upsertChart('chartOverviewAOV', {
+    type:'line',
+    data:{ labels, datasets:[{ data:aov, borderColor:'#60A5FA', backgroundColor:'rgba(96,165,250,0.08)', fill:true, tension:0.35, pointRadius:0, borderWidth:2 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:gridCfg, ticks:{...tickCfg, maxTicksLimit:6}}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+}
+
+/* =========================== TRENDS VIEW =========================== */
+function renderTrends(){
+  const data = filteredData();
+  const monthsSet = [...new Set(data.map(d=>monthKey(d.year,d.month)))].sort((a,b)=>a-b);
+  const labels = monthsSet.map(k=>{ const y=Math.floor(k/100), m=k%100; return monthLabel(y,m); });
+
+  const catLabels = [...state.categories].filter(c=>CATEGORIES.includes(c)).sort();
+  const datasets = catLabels.map(cat=>{
+    const seriesMap = new Map();
+    data.filter(d=>d.category===cat).forEach(d=>{
+      const k = monthKey(d.year,d.month);
+      seriesMap.set(k, (seriesMap.get(k)||0)+d.sales);
+    });
+    return {
+      label:cat, data: monthsSet.map(k=>seriesMap.get(k)||0),
+      backgroundColor: CAT_COLORS[cat]+'CC', borderColor: CAT_COLORS[cat], borderWidth:1, fill:true, tension:0.3, pointRadius:0
+    };
+  });
+  document.getElementById('trendLegend').innerHTML = catLabels.map(c=>
+    `<div class="legend-item"><span class="legend-dot" style="background:${CAT_COLORS[c]}"></span>${c}</div>`).join('');
+
+  upsertChart('chartTrendStack', {
+    type:'line',
+    data:{ labels, datasets },
+    options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:gridCfg, ticks:{...tickCfg, maxTicksLimit:12}}, y:{stacked:true, grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+
+  const regLabels = [...state.regions].filter(r=>REGIONS.includes(r)).sort();
+  const regDatasets = regLabels.map(reg=>{
+    const seriesMap = new Map();
+    data.filter(d=>d.region===reg).forEach(d=>{
+      const k = monthKey(d.year,d.month);
+      seriesMap.set(k, (seriesMap.get(k)||0)+d.profit);
+    });
+    return { label:reg, data: monthsSet.map(k=>seriesMap.get(k)||0), borderColor:REGION_COLORS[reg], backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2 };
+  });
+  upsertChart('chartTrendRegionLine', {
+    type:'line',
+    data:{ labels, datasets:regDatasets },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom', labels:{boxWidth:8,boxHeight:8,font:{size:10.5}}}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:gridCfg, ticks:{...tickCfg, maxTicksLimit:10}}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+
+  const months = monthlySeries(data,['quantity']);
+  upsertChart('chartTrendQty', {
+    type:'bar',
+    data:{ labels: months.map(m=>monthLabel(m.year,m.month)), datasets:[{ data:months.map(m=>m.quantity), backgroundColor:'#A78BFA99', borderRadius:3, maxBarThickness:18 }]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:(c)=>fmtNum(c.raw)+' units'}}},
+      scales:{ x:{grid:{display:false}, ticks:{...tickCfg, maxTicksLimit:10}}, y:{grid:gridCfg, ticks:tickCfg} } }
+  });
+}
+
+/* =========================== CATEGORY VIEW =========================== */
+function renderCategory(){
+  const data = filteredData();
+  const byCat = groupSum(data,'category');
+  const catLabels = [...byCat.keys()];
+
+  upsertChart('chartCatBar', {
+    type:'bar',
+    data:{ labels:catLabels, datasets:[
+      {label:'Sales', data:catLabels.map(c=>byCat.get(c).sales), backgroundColor:catLabels.map(c=>CAT_COLORS[c]), borderRadius:4, maxBarThickness:28},
+      {label:'Profit', data:catLabels.map(c=>byCat.get(c).profit), backgroundColor:catLabels.map(c=>CAT_COLORS[c]+'55'), borderRadius:4, maxBarThickness:28}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:8,boxHeight:8,font:{size:10.5}}}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:{display:false}, ticks:{...tickCfg, font:{size:10}}}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+
+  const tbody = document.querySelector('#catTable tbody');
+  tbody.innerHTML = catLabels.sort((a,b)=>byCat.get(b).sales-byCat.get(a).sales).map(c=>{
+    const o = byCat.get(c); const margin = o.sales? (o.profit/o.sales*100):0;
+    return `<tr><td class="tag"><span class="swatch" style="background:${CAT_COLORS[c]}"></span>${c}</td>
+      <td class="num">${fmtUSD(o.sales)}</td><td class="num">${fmtUSD(o.profit)}</td>
+      <td class="num">${margin.toFixed(1)}%</td><td class="num">${fmtNum(o.orders)}</td></tr>`;
+  }).join('');
+
+  const monthsSet = [...new Set(data.map(d=>monthKey(d.year,d.month)))].sort((a,b)=>a-b);
+  const labels = monthsSet.map(k=>{ const y=Math.floor(k/100), m=k%100; return monthLabel(y,m); });
+  const datasets = catLabels.map(cat=>{
+    const seriesMap = new Map();
+    data.filter(d=>d.category===cat).forEach(d=>{
+      const k = monthKey(d.year,d.month);
+      seriesMap.set(k,(seriesMap.get(k)||0)+d.profit);
+    });
+    return { label:cat, data: monthsSet.map(k=>seriesMap.get(k)||0), borderColor:CAT_COLORS[cat], backgroundColor:'transparent', tension:0.35, pointRadius:0, borderWidth:2 };
+  });
+  upsertChart('chartCatTrend', {
+    type:'line',
+    data:{ labels, datasets },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom', labels:{boxWidth:8,boxHeight:8,font:{size:10.5}}}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:gridCfg, ticks:{...tickCfg, maxTicksLimit:12}}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+}
+
+/* =========================== REGIONAL VIEW =========================== */
+function renderRegional(){
+  const data = filteredData();
+  const byRegion = groupSum(data,'region');
+  const regLabels = [...byRegion.keys()];
+
+  upsertChart('chartRegBar', {
+    type:'bar',
+    data:{ labels:regLabels, datasets:[
+      {label:'Sales', data:regLabels.map(r=>byRegion.get(r).sales), backgroundColor:regLabels.map(r=>REGION_COLORS[r]), borderRadius:4, maxBarThickness:34},
+      {label:'Profit', data:regLabels.map(r=>byRegion.get(r).profit), backgroundColor:regLabels.map(r=>REGION_COLORS[r]+'55'), borderRadius:4, maxBarThickness:34}
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom', labels:{boxWidth:8,boxHeight:8,font:{size:10.5}}}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:{display:false}, ticks:tickCfg}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+
+  const tbody = document.querySelector('#regTable tbody');
+  tbody.innerHTML = regLabels.sort((a,b)=>byRegion.get(b).sales-byRegion.get(a).sales).map(r=>{
+    const o = byRegion.get(r); const margin = o.sales? (o.profit/o.sales*100):0;
+    return `<tr><td class="tag"><span class="swatch" style="background:${REGION_COLORS[r]}"></span>${r}</td>
+      <td class="num">${fmtUSD(o.sales)}</td><td class="num">${fmtUSD(o.profit)}</td>
+      <td class="num">${margin.toFixed(1)}%</td><td class="num">${fmtNum(o.orders)}</td></tr>`;
+  }).join('');
+
+  const monthsSet = [...new Set(data.map(d=>monthKey(d.year,d.month)))].sort((a,b)=>a-b);
+  const labels = monthsSet.map(k=>{ const y=Math.floor(k/100), m=k%100; return monthLabel(y,m); });
+  const datasets = regLabels.map(reg=>{
+    const seriesMap = new Map();
+    data.filter(d=>d.region===reg).forEach(d=>{
+      const k = monthKey(d.year,d.month);
+      seriesMap.set(k,(seriesMap.get(k)||0)+d.sales);
+    });
+    return { label:reg, data: monthsSet.map(k=>seriesMap.get(k)||0), borderColor:REGION_COLORS[reg], backgroundColor:REGION_COLORS[reg]+'15', fill:true, tension:0.35, pointRadius:0, borderWidth:2 };
+  });
+  upsertChart('chartRegTrend', {
+    type:'line',
+    data:{ labels, datasets },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom', labels:{boxWidth:8,boxHeight:8,font:{size:10.5}}}, tooltip:{callbacks:{label:(c)=>c.dataset.label+': '+fmtUSD(c.raw,false)}}},
+      scales:{ x:{grid:gridCfg, ticks:{...tickCfg, maxTicksLimit:12}}, y:{grid:gridCfg, ticks:{...tickCfg, callback:v=>fmtUSD(v)}} } }
+  });
+}
+
+/* =========================== MASTER RENDER =========================== */
+function renderAll(){
+  buildTicker();
+  renderKPIs();
+  if(state.view==='overview') renderOverview();
+  else if(state.view==='trends') renderTrends();
+  else if(state.view==='category') renderCategory();
+  else if(state.view==='regional') renderRegional();
+}
+
+renderChips();
+renderAll();
+</script>
+</body>
+</html>
